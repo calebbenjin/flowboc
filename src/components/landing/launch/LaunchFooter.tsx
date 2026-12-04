@@ -27,7 +27,7 @@ export function LaunchFooter() {
           <p className="mt-3 text-sm leading-[1.9] text-[#a78bb0]">
             The business home for
             <br />
-            independent yoga instructors.
+            independent instructors.
           </p>
         </div>
         <div className="flex gap-7 text-sm text-[#9a7da5]">

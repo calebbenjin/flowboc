@@ -11,40 +11,33 @@ import { toast } from "sonner";
 import {
   ArrowLeft,
   ArrowRight,
-  Building2,
   Check,
+  Copy,
   Eye,
   ImagePlus,
   Leaf,
   Loader2,
+  Pencil,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { PayoutConnectForm } from "@/components/PayoutConnectForm";
 import { PublicPagePreview } from "@/components/PublicPagePreview";
 import { SagePreview } from "@/components/public/SagePreview";
 import { compressImage } from "@/lib/compress-image";
-import { currencies, payoutProviderInfo } from "@/lib/demo";
-import { ONBOARDING_MOODS, type OnboardingMood } from "@/lib/onboarding-appearance";
-import { payoutProviderForCurrency } from "@/lib/payout";
+import { browserTimezone, currencyForTimezone } from "@/lib/currency-from-timezone";
+import { DISCIPLINES, DISCIPLINE_ORDER, specialtiesFor } from "@/lib/disciplines";
+import { slugify } from "@/lib/slug";
 import { siteHost } from "@/lib/site";
 import { checkSlugAvailable, completeOnboarding, saveProfile, skipOnboarding } from "./actions";
-import type { CurrencyCode } from "@/generated/prisma/enums";
+import type { CurrencyCode, Discipline } from "@/generated/prisma/enums";
 import styles from "./onboarding.module.css";
 
-const specialties = [
-  "Vinyasa",
-  "Hatha",
-  "Yin",
-  "Ashtanga",
-  "Restorative",
-  "Breathwork",
-  "Prenatal",
-  "Beginners",
-];
-const steps = ["welcome", "basics", "story", "mood", "payout", "done"] as const;
+// Two short steps, then a finish screen. Everything else (location, phone,
+// currency, page design, payouts) is set later from the dashboard.
+const steps = ["page", "story", "done"] as const;
 type Step = (typeof steps)[number];
 type Defaults = {
   name: string;
@@ -52,53 +45,52 @@ type Defaults = {
   bio: string;
   phone: string;
   instagram: string;
+  disciplines: Discipline[];
   specialties: string[];
   slug: string;
   currency: CurrencyCode;
   photoUrl: string | null;
   themeColor: string;
 };
-const copy: Record<Step, { title: string; body: string }> = {
-  welcome: {
-    title: "A little space for your teaching.",
-    body: "Bring your practice, your people, and your plans together. Let’s make this space feel like you.",
-  },
-  basics: {
-    title: "First, a little about you.",
-    body: "Give your students a familiar name and a sense of the practice you share.",
+const copy: Record<Step, { eyebrow: string; title: string; body: string }> = {
+  page: {
+    eyebrow: "Step 1 of 2",
+    title: "Set up your page",
+    body: "Your name, what you teach, and the link students will use.",
   },
   story: {
-    title: "Let your students meet you.",
-    body: "A photo and a few words go a long way. Add them now or later, then choose the link your students will use.",
-  },
-  mood: { title: "Find your kind of calm.", body: "Choose a mood and see your page take shape." },
-  payout: {
-    title: "Where your earnings will arrive.",
-    body: "Connect your payouts when you’re ready to accept paid bookings. You can also come back to this later.",
+    eyebrow: "Step 2 of 2",
+    title: "Add a photo and bio",
+    body: "Optional, but pages with a face and a few words get more bookings.",
   },
   done: {
-    title: "Your teaching space is ready.",
-    body: "Now let’s give your students something to look forward to. Your dashboard will help you take the next step.",
+    eyebrow: "All set",
+    title: "Your page is live",
+    body: "Add your first class so students have something to book.",
   },
 };
+
+function track(event: string, properties?: Record<string, unknown>) {
+  if (process.env["NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN"] && process.env["NEXT_PUBLIC_POSTHOG_HOST"])
+    posthog.capture(event, properties);
+}
 
 export function OnboardingClient({
   defaults,
   canCustomize,
+  isNew,
 }: {
   defaults: Defaults;
   canCustomize: boolean;
+  /** No instructor row yet: currency and timezone come from the browser. */
+  isNew: boolean;
 }) {
   const router = useRouter();
-  const [step, setStep] = useState<Step>("welcome");
+  const [step, setStep] = useState<Step>("page");
   const [profile, setProfile] = useState(defaults);
-  const [previewDesign, setPreviewDesign] = useState<"pro" | "starter">("pro");
-  const [mood, setMood] = useState<OnboardingMood>(
-    () =>
-      (Object.entries(ONBOARDING_MOODS).find(
-        ([, value]) => value.color === defaults.themeColor,
-      )?.[0] as OnboardingMood | undefined) ?? "violet",
-  );
+  const [timezone, setTimezone] = useState<string | undefined>(undefined);
+  const [showStyles, setShowStyles] = useState(defaults.specialties.length > 0);
+  const [editingSlug, setEditingSlug] = useState(false);
   const [slugStatus, setSlugStatus] = useState<{
     checking: boolean;
     message: string | null;
@@ -109,88 +101,107 @@ export function OnboardingClient({
   const [error, setError] = useState<string | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const checkedSlug = useRef(0);
+  // The link follows the name until the instructor edits it themselves.
+  const slugTouched = useRef(!isNew);
   const reducedMotion = useReducedMotion();
-  const index = steps.indexOf(step);
-  const selected = ONBOARDING_MOODS[mood];
-  const provider = payoutProviderForCurrency(profile.currency);
-  const providerInfo = payoutProviderInfo[provider === "PAYSTACK" ? "paystack" : "stripe"];
+
+  useEffect(() => {
+    const zone = browserTimezone();
+    setTimezone(zone);
+    if (isNew) setProfile((current) => ({ ...current, currency: currencyForTimezone(zone) }));
+  }, [isNew]);
 
   useEffect(() => {
     heading.current?.focus({ preventScroll: true });
     window.scrollTo({ top: 0, behavior: "instant" });
   }, [step]);
 
+  // Check the link shortly after it stops changing, so a taken link shows up
+  // before the instructor presses Continue.
+  useEffect(() => {
+    const request = ++checkedSlug.current;
+    if (!profile.slug) return;
+    setSlugStatus((s) => ({ ...s, checking: true }));
+    const timer = window.setTimeout(() => {
+      checkSlugAvailable(profile.slug)
+        .then((result) => {
+          if (request !== checkedSlug.current) return;
+          setSlugStatus({
+            checking: false,
+            ok: result.available,
+            message: result.available ? null : (result.reason ?? "Choose another link."),
+          });
+          if (!result.available) setEditingSlug(true);
+        })
+        .catch(() => {
+          if (request === checkedSlug.current)
+            setSlugStatus({ checking: false, ok: true, message: null });
+        });
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [profile.slug]);
+
   function update<K extends keyof Defaults>(key: K, value: Defaults[K]) {
     setProfile((current) => ({ ...current, [key]: value }));
+  }
+  function updateName(name: string) {
+    setProfile((current) => ({
+      ...current,
+      name,
+      ...(!slugTouched.current && name.trim() ? { slug: slugify(name) } : {}),
+    }));
   }
   function move(next: Step) {
     setError(null);
     setStep(next);
   }
 
-  async function checkSlug() {
-    const request = ++checkedSlug.current;
-    setSlugStatus({ checking: true, message: null, ok: true });
-    try {
-      const result = await checkSlugAvailable(profile.slug);
-      if (request === checkedSlug.current)
-        setSlugStatus({
-          checking: false,
-          ok: result.available,
-          message: result.available
-            ? "This link is yours to use."
-            : (result.reason ?? "Choose another link."),
-        });
-    } catch {
-      if (request === checkedSlug.current)
-        setSlugStatus({
-          checking: false,
-          ok: true,
-          message: "We’ll check your link when you continue.",
-        });
-    }
+  function profileInput() {
+    return {
+      ...profile,
+      instagramHandle: profile.instagram,
+      ...(isNew && timezone ? { timezone } : {}),
+    };
   }
 
-  async function saveAndContinue(event: FormEvent<HTMLFormElement>) {
+  async function savePage(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (step === "basics") {
-      move("story");
-      return;
-    }
     setPending(true);
     setError(null);
     try {
-      const result = await saveProfile({
-        ...profile,
-        instagramHandle: profile.instagram,
-        ...(step === "mood" && canCustomize ? { mood } : {}),
-      });
+      const result = await saveProfile(profileInput());
       if (!result.ok) {
         setError(result.error);
+        if (/link/i.test(result.error)) setEditingSlug(true);
         return;
       }
-      move(step === "story" ? "mood" : "payout");
+      track("onboarding_step_completed", { step: "page" });
+      move("story");
     } catch {
-      setError("We couldn’t save your progress. Your details are still here — please try again.");
+      setError("We couldn’t save your page. Your details are still here — please try again.");
     } finally {
       setPending(false);
     }
   }
 
-  async function finish() {
+  async function finish(saveStory: boolean) {
     setPending(true);
     setError(null);
     try {
+      if (saveStory) {
+        const saved = await saveProfile(profileInput());
+        if (!saved.ok) {
+          setError(saved.error);
+          return;
+        }
+      }
       const result = await completeOnboarding();
       if (!result.ok) {
         setError(result.error);
         return;
       }
-      if (
-        process.env["NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN"] &&
-        process.env["NEXT_PUBLIC_POSTHOG_HOST"]
-      )
-        posthog.capture("onboarding_completed");
+      track("onboarding_step_completed", { step: "story", skipped: !saveStory });
+      track("onboarding_completed");
       move("done");
     } catch {
       setError("We couldn’t finish setup. Please try again.");
@@ -203,11 +214,15 @@ export function OnboardingClient({
     setPending(true);
     setError(null);
     try {
-      const result = await skipOnboarding();
+      const result = await skipOnboarding({
+        currency: profile.currency,
+        ...(timezone ? { timezone } : {}),
+      });
       if (!result.ok) {
         setError(result.error);
         return;
       }
+      track("onboarding_skipped");
       router.push("/dashboard");
     } catch {
       setError("We couldn’t open your dashboard. Please try again.");
@@ -231,11 +246,20 @@ export function OnboardingClient({
         handleUploadUrl: "/api/upload",
       });
       update("photoUrl", blob.url);
-      toast.success("Your photo is ready.");
     } catch {
       setError("We couldn’t upload your photo. Please try again, or add it later.");
     } finally {
       setPhotoPending(false);
+    }
+  }
+
+  async function copyLink() {
+    const url = `https://${siteHost}/${profile.slug}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied");
+    } catch {
+      toast.error(`Couldn’t copy. Your link is ${url}`);
     }
   }
 
@@ -246,135 +270,48 @@ export function OnboardingClient({
       <p>Your classes will appear here when you’re ready to share them.</p>
     </div>
   );
-  const proPreview = (
-    <SagePreview
-      instructor={{
-        name: profile.name || "Your teaching space",
-        photoUrl: profile.photoUrl,
-        bio: profile.bio,
-        themeColor: selected.color,
-        backgroundType: "COLOR",
-        backgroundColor: selected.background,
-        pageTemplate: "SAGE",
-        pageLayout: "CLASSIC",
-        socials: profile.instagram ? [{ platform: "instagram", handle: profile.instagram }] : [],
-      }}
-      classes={[]}
-      emptyState={emptyClasses}
-      size="sm"
-    />
-  );
-  const starterPreview = (
-    <PublicPagePreview
-      instructor={{
-        name: profile.name || "Your teaching space",
-        photoUrl: profile.photoUrl,
-        bio: profile.bio,
-        themeColor: profile.themeColor,
-        pageTemplate: "STANDARD",
-        pageLayout: "CLASSIC",
-        socials: profile.instagram ? [{ platform: "instagram", handle: profile.instagram }] : [],
-      }}
-      classes={[]}
-      emptyState={emptyClasses}
-      showSampleClasses={false}
-      size="sm"
-    />
-  );
+  const previewInstructor = {
+    name: profile.name || "Your name",
+    photoUrl: profile.photoUrl,
+    bio: profile.bio,
+    socials: profile.instagram ? [{ platform: "instagram", handle: profile.instagram }] : [],
+  };
+  // The page they'll actually get: Pro accounts start on Sage, everyone
+  // else on Standard. Design changes happen later in the Design page.
   const preview = (
     <div className={styles["previewContent"]}>
-      {!canCustomize && (
-        <>
-          <div className={styles["previewToggle"]} role="group" aria-label="Compare page designs">
-            <button
-              type="button"
-              aria-pressed={previewDesign === "pro"}
-              onClick={() => setPreviewDesign("pro")}
-            >
-              Pro preview
-            </button>
-            <button
-              type="button"
-              aria-pressed={previewDesign === "starter"}
-              onClick={() => setPreviewDesign("starter")}
-            >
-              Your Starter page
-            </button>
-          </div>
-          <p className={styles["previewLabel"]}>
-            {previewDesign === "pro" ? "You’re previewing Pro" : "Included with Starter"}
-          </p>
-        </>
-      )}
-      {previewDesign === "pro" || canCustomize ? proPreview : starterPreview}
-      {(previewDesign === "pro" || canCustomize) && (
-        <fieldset className={styles["previewMoods"]}>
-          <legend>Try a mood for your Pro page</legend>
-          <div className={styles["moods"]}>
-            {(Object.entries(ONBOARDING_MOODS) as [OnboardingMood, typeof selected][]).map(
-              ([key, value]) => (
-                <button
-                  type="button"
-                  key={key}
-                  aria-pressed={mood === key}
-                  onClick={() => {
-                    setMood(key);
-                    setPreviewDesign("pro");
-                  }}
-                  style={{ background: value.background }}
-                >
-                  <span style={{ background: value.color }}>
-                    {mood === key && <Check size={16} />}
-                  </span>
-                  {value.label}
-                </button>
-              ),
-            )}
-          </div>
-          <p className={styles["note"]}>
-            {canCustomize
-              ? "Included with your Pro design access. You can change it later."
-              : "Try every colour. Your Starter public page keeps its standard design."}
-          </p>
-        </fieldset>
-      )}
-      {!canCustomize && (
-        <p className={styles["previewDisclosure"]}>
-          {previewDesign === "pro"
-            ? "Your Starter page includes your profile and classes. Upgrade to keep this design."
-            : "Your photo, bio, and class details carry over. Pro moods aren’t applied to this page."}
-        </p>
+      {canCustomize ? (
+        <SagePreview
+          instructor={{
+            ...previewInstructor,
+            themeColor: "#3e4935",
+            pageTemplate: "SAGE",
+            pageLayout: "CLASSIC",
+          }}
+          classes={[]}
+          emptyState={emptyClasses}
+          size="sm"
+        />
+      ) : (
+        <PublicPagePreview
+          instructor={{
+            ...previewInstructor,
+            themeColor: profile.themeColor,
+            pageTemplate: "STANDARD",
+            pageLayout: "CLASSIC",
+          }}
+          classes={[]}
+          emptyState={emptyClasses}
+          showSampleClasses={false}
+          size="sm"
+        />
       )}
     </div>
   );
 
-  async function explorePro() {
-    setPending(true);
-    setError(null);
-    try {
-      const saved = await saveProfile({ ...profile, instagramHandle: profile.instagram });
-      if (!saved.ok) {
-        setError(saved.error);
-        return;
-      }
-      const completed = await completeOnboarding();
-      if (!completed.ok) {
-        setError(completed.error);
-        return;
-      }
-      if (
-        process.env["NEXT_PUBLIC_POSTHOG_PROJECT_TOKEN"] &&
-        process.env["NEXT_PUBLIC_POSTHOG_HOST"]
-      ) {
-        posthog.capture("onboarding_completed");
-      }
-      router.push(`/dashboard/billing?onboardingMood=${mood}`);
-    } catch {
-      setError("We couldn’t open plans. Your details are still here — please try again.");
-    } finally {
-      setPending(false);
-    }
-  }
+  const styleOptions = [
+    ...new Set([...specialtiesFor(profile.disciplines), ...profile.specialties]),
+  ];
 
   return (
     <main className={styles["page"]}>
@@ -382,19 +319,18 @@ export function OnboardingClient({
         <Link href="/" className={styles["logo"]} aria-label="Flowboc home">
           <Image src="/flowboc-brand-logo.png" alt="Flowboc" width={1439} height={379} priority />
         </Link>
-        <span>Your teaching space, taking shape.</span>
       </header>
       <div className={styles["layout"]}>
         <div className={styles["main"]}>
-          {step !== "welcome" && step !== "done" && (
+          {step !== "done" && (
             <nav className={styles["progress"]} aria-label="Setup progress">
-              {["About you", "Your story", "Your mood", "Payouts"].map((label, i) => (
+              {["Your page", "Photo & bio"].map((label, i) => (
                 <span
                   key={label}
-                  aria-current={index === i + 1 ? "step" : undefined}
-                  data-complete={index > i + 1}
+                  aria-current={steps.indexOf(step) === i ? "step" : undefined}
+                  data-complete={steps.indexOf(step) > i}
                 >
-                  <span>{index > i + 1 ? <Check size={12} /> : i + 1}</span>
+                  <span>{steps.indexOf(step) > i ? <Check size={12} /> : i + 1}</span>
                   <small>{label}</small>
                 </span>
               ))}
@@ -411,13 +347,7 @@ export function OnboardingClient({
                 <Check size={28} />
               </div>
             )}
-            <p className={styles["eyebrow"]}>
-              {step === "welcome"
-                ? "Welcome to Flowboc"
-                : step === "done"
-                  ? "A lovely beginning"
-                  : `Step ${index} of 4`}
-            </p>
+            <p className={styles["eyebrow"]}>{copy[step].eyebrow}</p>
             <h1 ref={heading} tabIndex={-1} className={styles["title"]}>
               {copy[step].title}
             </h1>
@@ -427,173 +357,89 @@ export function OnboardingClient({
                 {error}
               </p>
             )}
-            {step === "welcome" && (
-              <>
-                <div className={styles["welcomePhoto"]}>
-                  <Image
-                    src="/demo/evening-candlelight.jpg"
-                    alt="A peaceful yoga studio filled with warm light"
-                    width={1200}
-                    height={800}
-                    priority
+
+            {step === "page" && (
+              <form onSubmit={(event) => void savePage(event)} className={styles["form"]}>
+                <div>
+                  <Label htmlFor="pname">Your name</Label>
+                  <Input
+                    id="pname"
+                    autoComplete="name"
+                    value={profile.name}
+                    onChange={(e) => updateName(e.target.value)}
+                    required
+                    maxLength={120}
+                    placeholder="The name students know you by"
                   />
-                  <span>A new chapter, at your pace.</span>
                 </div>
-                <div className={styles["actions"]}>
-                  <Button
-                    className={styles["primary"]}
-                    onClick={() => move("basics")}
-                    disabled={pending}
-                  >
-                    Let’s begin <ArrowRight size={16} />
-                  </Button>
-                  <Button variant="ghost" onClick={() => void skip()} disabled={pending}>
-                    {pending ? "Opening…" : "I’ll explore first"}
-                  </Button>
-                </div>
-                <p className={styles["note"]}>
-                  Four small steps. You can finish the details later.
-                </p>
-              </>
-            )}
-            {["basics", "story", "mood"].includes(step) && (
-              <form onSubmit={(event) => void saveAndContinue(event)} className={styles["form"]}>
-                {step === "basics" && (
-                  <>
-                    <div>
-                      <Label htmlFor="pname">What should students call you?</Label>
-                      <Input
-                        id="pname"
-                        autoComplete="name"
-                        value={profile.name}
-                        onChange={(e) => update("name", e.target.value)}
-                        required
-                        maxLength={120}
-                        placeholder="Your name or teaching name"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="loc">
-                        Where do you teach? <span className={styles["optional"]}>Optional</span>
-                      </Label>
-                      <Input
-                        id="loc"
-                        autoComplete="address-level2"
-                        value={profile.location}
-                        onChange={(e) => update("location", e.target.value)}
-                        placeholder="Your city, or online"
-                      />
-                    </div>
-                    <fieldset>
-                      <legend>
-                        Your kind of practice{" "}
-                        <span className={styles["optional"]}>Choose a few</span>
-                      </legend>
-                      <div className={styles["specialties"]}>
-                        {specialties.map((item) => (
-                          <button
-                            key={item}
-                            type="button"
-                            aria-pressed={profile.specialties.includes(item)}
-                            onClick={() =>
-                              update(
-                                "specialties",
-                                profile.specialties.includes(item)
-                                  ? profile.specialties.filter((value) => value !== item)
-                                  : [...profile.specialties, item],
-                              )
-                            }
-                          >
-                            {item}
-                          </button>
-                        ))}
-                      </div>
-                    </fieldset>
-                    <div>
-                      <Label htmlFor="cur">Currency for your classes</Label>
-                      <select
-                        id="cur"
-                        value={profile.currency}
-                        onChange={(e) => update("currency", e.target.value as CurrencyCode)}
+
+                <fieldset>
+                  <legend>
+                    What do you teach?{" "}
+                    <span className={styles["optional"]}>Choose all that apply</span>
+                  </legend>
+                  <div className={styles["specialties"]}>
+                    {DISCIPLINE_ORDER.map((item) => (
+                      <button
+                        key={item}
+                        type="button"
+                        aria-pressed={profile.disciplines.includes(item)}
+                        onClick={() =>
+                          update(
+                            "disciplines",
+                            profile.disciplines.includes(item)
+                              ? profile.disciplines.filter((value) => value !== item)
+                              : [...profile.disciplines, item],
+                          )
+                        }
                       >
-                        {currencies.map((item) => (
-                          <option key={item.code} value={item.code}>
-                            {item.symbol} {item.code} — {item.label}
-                          </option>
-                        ))}
-                      </select>
-                      <p className={styles["note"]}>
-                        Choose the currency you’ll charge students. Payout availability depends on
-                        your currency and location.
-                      </p>
+                        {DISCIPLINES[item].label}
+                      </button>
+                    ))}
+                  </div>
+                  {profile.disciplines.length > 0 && !showStyles && (
+                    <button
+                      type="button"
+                      className={styles["textButton"]}
+                      onClick={() => setShowStyles(true)}
+                    >
+                      + Add your styles
+                    </button>
+                  )}
+                </fieldset>
+
+                {showStyles && styleOptions.length > 0 && (
+                  <fieldset>
+                    <legend>
+                      Your styles <span className={styles["optional"]}>Optional</span>
+                    </legend>
+                    <div className={styles["specialties"]}>
+                      {styleOptions.map((item) => (
+                        <button
+                          key={item}
+                          type="button"
+                          aria-pressed={profile.specialties.includes(item)}
+                          onClick={() =>
+                            update(
+                              "specialties",
+                              profile.specialties.includes(item)
+                                ? profile.specialties.filter((value) => value !== item)
+                                : [...profile.specialties, item],
+                            )
+                          }
+                        >
+                          {item}
+                        </button>
+                      ))}
                     </div>
-                  </>
+                  </fieldset>
                 )}
-                {step === "story" && (
-                  <>
-                    <div className={styles["photoUpload"]}>
-                      {profile.photoUrl ? (
-                        <img src={profile.photoUrl} alt="Your profile photo" />
-                      ) : (
-                        <span>
-                          <ImagePlus size={24} />
-                        </span>
-                      )}
-                      <div>
-                        <label htmlFor="profile-photo" className={styles["uploadLabel"]}>
-                          {photoPending ? "Uploading your photo…" : "Add your photo"}
-                        </label>
-                        <input
-                          id="profile-photo"
-                          type="file"
-                          accept="image/jpeg,image/png,image/webp"
-                          disabled={photoPending || pending}
-                          onChange={(e) => {
-                            void uploadPhoto(e.target.files?.[0]);
-                            e.target.value = "";
-                          }}
-                        />
-                        <p className={styles["note"]}>JPG, PNG, or WebP. A familiar face helps.</p>
-                      </div>
-                    </div>
-                    <div>
-                      <Label htmlFor="bio">A few words about your teaching</Label>
-                      <Textarea
-                        id="bio"
-                        rows={3}
-                        value={profile.bio}
-                        onChange={(e) => update("bio", e.target.value)}
-                        maxLength={1500}
-                        placeholder="I help people slow down, move mindfully, and find their own rhythm."
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="ig">
-                        Instagram <span className={styles["optional"]}>Optional</span>
-                      </Label>
-                      <Input
-                        id="ig"
-                        value={profile.instagram}
-                        onChange={(e) => update("instagram", e.target.value)}
-                        placeholder="@yourhandle"
-                        autoCapitalize="none"
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="phone">
-                        Phone <span className={styles["optional"]}>Optional</span>
-                      </Label>
-                      <Input
-                        id="phone"
-                        type="tel"
-                        autoComplete="tel"
-                        value={profile.phone}
-                        onChange={(e) => update("phone", e.target.value)}
-                      />
-                    </div>
-                    <div>
-                      <Label htmlFor="slug">Your booking page link</Label>
-                      <span className={styles["linkPrefix"]}>{siteHost}/</span>
+
+                <div>
+                  <Label htmlFor="slug">Your page link</Label>
+                  {editingSlug ? (
+                    <div className={styles["slugEdit"]}>
+                      <span>{siteHost}/</span>
                       <Input
                         id="slug"
                         autoCapitalize="none"
@@ -601,62 +447,58 @@ export function OnboardingClient({
                         spellCheck={false}
                         value={profile.slug}
                         onChange={(e) => {
-                          ++checkedSlug.current;
+                          slugTouched.current = true;
                           update("slug", e.target.value.toLowerCase());
-                          setSlugStatus({ checking: false, ok: true, message: null });
                         }}
-                        onBlur={() => void checkSlug()}
                         required
                         aria-describedby="slug-status"
                       />
-                      <p id="slug-status" className={styles["note"]} role="status">
-                        {slugStatus.checking
-                          ? "Checking your link…"
-                          : (slugStatus.message ?? "One link for your students to find you.")}
-                      </p>
                     </div>
-                  </>
-                )}
-                {step === "mood" && (
-                  <>
-                    {!canCustomize && previewDesign === "pro" && (
-                      <div className={styles["gentlePanel"]}>
-                        <Leaf size={24} />
-                        <h2>A feel for what’s possible.</h2>
-                        <p>
-                          You’re previewing the Sage Pro design. Your profile and classes are
-                          included with Starter; this layout and mood colours require Pro.
-                        </p>
-                        <button
-                          type="button"
-                          className={styles["upgradeButton"]}
-                          disabled={pending || photoPending}
-                          onClick={() => void explorePro()}
-                        >
-                          Get this look with Pro <ArrowRight size={14} />
-                        </button>
-                        <p className={styles["note"]}>
-                          We’ll save your profile and open plans. No payment starts here. You can
-                          connect payouts later.
-                        </p>
-                      </div>
+                  ) : (
+                    <div className={styles["slugLine"]}>
+                      <span id="slug" className={styles["slugValue"]}>
+                        {siteHost}/<strong>{profile.slug}</strong>
+                      </span>
+                      <button
+                        type="button"
+                        className={styles["textButton"]}
+                        onClick={() => setEditingSlug(true)}
+                      >
+                        <Pencil size={13} /> Edit
+                      </button>
+                    </div>
+                  )}
+                  <p
+                    id="slug-status"
+                    role="status"
+                    className={slugStatus.ok ? styles["note"] : styles["slugError"]}
+                  >
+                    {slugStatus.checking ? (
+                      "Checking…"
+                    ) : slugStatus.ok ? (
+                      <>
+                        <Check size={13} aria-hidden="true" /> Available
+                      </>
+                    ) : (
+                      <>
+                        <X size={13} aria-hidden="true" /> {slugStatus.message}
+                      </>
                     )}
-                    <div className={styles["mobileMoodPreview"]}>{preview}</div>
-                  </>
-                )}
-                {step !== "mood" && (
-                  <details className={styles["mobilePreview"]}>
-                    <summary>
-                      <Eye size={16} /> Preview your page
-                    </summary>
-                    <div>{preview}</div>
-                  </details>
-                )}
+                  </p>
+                </div>
+
+                <details className={styles["mobilePreview"]}>
+                  <summary>
+                    <Eye size={16} /> Preview your page
+                  </summary>
+                  <div>{preview}</div>
+                </details>
+
                 <div className={styles["actions"]}>
                   <Button
                     className={styles["primary"]}
                     type="submit"
-                    disabled={pending || photoPending || (step === "story" && !slugStatus.ok)}
+                    disabled={pending || !profile.name.trim() || !slugStatus.ok}
                   >
                     {pending ? (
                       <>
@@ -664,12 +506,103 @@ export function OnboardingClient({
                       </>
                     ) : (
                       <>
-                        {step === "story"
-                          ? "Save my story"
-                          : step === "mood" && !canCustomize
-                            ? "Continue with Starter"
-                            : "Continue"}
-                        <ArrowRight size={16} />
+                        Continue <ArrowRight size={16} />
+                      </>
+                    )}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={pending}
+                    onClick={() => void skip()}
+                  >
+                    Skip for now
+                  </Button>
+                </div>
+              </form>
+            )}
+
+            {step === "story" && (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void finish(true);
+                }}
+                className={styles["form"]}
+              >
+                <div className={styles["photoUpload"]}>
+                  {profile.photoUrl ? (
+                    <img src={profile.photoUrl} alt="Your profile photo" />
+                  ) : (
+                    <span>
+                      <ImagePlus size={24} />
+                    </span>
+                  )}
+                  <div>
+                    <label htmlFor="profile-photo" className={styles["uploadLabel"]}>
+                      {photoPending
+                        ? "Uploading your photo…"
+                        : profile.photoUrl
+                          ? "Change photo"
+                          : "Add your photo"}
+                    </label>
+                    <input
+                      id="profile-photo"
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={photoPending || pending}
+                      onChange={(e) => {
+                        void uploadPhoto(e.target.files?.[0]);
+                        e.target.value = "";
+                      }}
+                    />
+                    <p className={styles["note"]}>JPG, PNG, or WebP.</p>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="bio">A line about your teaching</Label>
+                  <Textarea
+                    id="bio"
+                    rows={2}
+                    value={profile.bio}
+                    onChange={(e) => update("bio", e.target.value)}
+                    maxLength={1500}
+                    placeholder="I help people slow down, move mindfully, and find their own rhythm."
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="ig">
+                    Instagram <span className={styles["optional"]}>Optional</span>
+                  </Label>
+                  <Input
+                    id="ig"
+                    value={profile.instagram}
+                    onChange={(e) => update("instagram", e.target.value)}
+                    placeholder="@yourhandle"
+                    autoCapitalize="none"
+                  />
+                </div>
+
+                <details className={styles["mobilePreview"]}>
+                  <summary>
+                    <Eye size={16} /> Preview your page
+                  </summary>
+                  <div>{preview}</div>
+                </details>
+
+                <div className={styles["actions"]}>
+                  <Button
+                    className={styles["primary"]}
+                    type="submit"
+                    disabled={pending || photoPending}
+                  >
+                    {pending ? (
+                      <>
+                        <Loader2 size={16} className="animate-spin" /> Saving…
+                      </>
+                    ) : (
+                      <>
+                        Finish <ArrowRight size={16} />
                       </>
                     )}
                   </Button>
@@ -677,65 +610,45 @@ export function OnboardingClient({
                     type="button"
                     variant="ghost"
                     disabled={pending || photoPending}
-                    onClick={() =>
-                      move(step === "basics" ? "welcome" : step === "story" ? "basics" : "story")
-                    }
+                    onClick={() => void finish(false)}
                   >
-                    <ArrowLeft size={16} /> Back
+                    Skip this step
                   </Button>
                 </div>
+                <button
+                  type="button"
+                  className={styles["textButton"]}
+                  disabled={pending}
+                  onClick={() => move("page")}
+                >
+                  <ArrowLeft size={13} /> Back
+                </button>
               </form>
             )}
-            {step === "payout" && (
-              <div className={styles["form"]}>
-                <div className={styles["gentlePanel"]}>
-                  <Building2 size={24} />
-                  <p>
-                    {provider === "PAYSTACK"
-                      ? `Your ${profile.currency} payouts connect through ${providerInfo.name}.`
-                      : `Direct payouts for ${profile.currency} aren’t available yet. You can return here when support is available.`}
-                  </p>
-                </div>
-                {provider === "PAYSTACK" && (
-                  <PayoutConnectForm
-                    currency={profile.currency}
-                    instructorName={profile.name}
-                    connectLabel={`Connect with ${providerInfo.name}`}
-                    onConnected={() => void finish()}
-                  />
-                )}
-                <div className={styles["actions"]}>
-                  <Button
-                    className={styles["primary"]}
-                    disabled={pending}
-                    onClick={() => void finish()}
-                  >
-                    {pending ? (
-                      <Loader2 size={16} className="animate-spin" />
-                    ) : (
-                      "I’ll do this later"
-                    )}
-                  </Button>
-                  <Button variant="ghost" disabled={pending} onClick={() => move("mood")}>
-                    <ArrowLeft size={16} /> Back
-                  </Button>
-                </div>
-              </div>
-            )}
+
             {step === "done" && (
               <>
-                <p className={styles["readyLink"]}>
-                  {siteHost}/{profile.slug}
-                </p>
+                <div className={styles["readyRow"]}>
+                  <p className={styles["readyLink"]}>
+                    {siteHost}/{profile.slug}
+                  </p>
+                  <Button type="button" variant="quiet" size="sm" onClick={() => void copyLink()}>
+                    <Copy size={14} /> Copy link
+                  </Button>
+                </div>
                 <div className={styles["actions"]}>
                   <Button asChild className={styles["primary"]}>
-                    <Link href="/dashboard">
-                      Step into my dashboard <ArrowRight size={16} />
+                    <Link href="/dashboard/classes/new">
+                      Create your first class <ArrowRight size={16} />
                     </Link>
+                  </Button>
+                  <Button asChild variant="ghost">
+                    <Link href="/dashboard">Go to my dashboard</Link>
                   </Button>
                 </div>
                 <p className={styles["note"]}>
-                  Your first class starts there. We’ll help you along.
+                  You can connect payouts, change your design, and add more details from your
+                  dashboard.
                 </p>
               </>
             )}
@@ -743,14 +656,9 @@ export function OnboardingClient({
         </div>
         <aside className={styles["aside"]}>
           <div className={styles["previewHeading"]}>
-            <Leaf size={16} /> Your space, taking shape
+            <Eye size={16} /> Your page
           </div>
           {preview}
-          <p className={styles["previewNote"]}>
-            {canCustomize
-              ? "Your story now. Your first class next."
-              : "Compare Pro with the page included in Starter."}
-          </p>
         </aside>
       </div>
     </main>

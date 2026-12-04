@@ -104,7 +104,7 @@ export function ContactClient() {
                 <div className="relative aspect-[16/9] overflow-hidden rounded-t-[4rem] rounded-b-xl">
                   <Image
                     src="/flowboc-launch/assets/practice.jpg"
-                    alt="A quiet moment of seated yoga practice in a sunlit room"
+                    alt="A quiet moment of seated practice in a sunlit room"
                     fill
                     sizes="(min-width: 1280px) 500px, (min-width: 1024px) 43vw, 100vw"
                     className="object-cover object-[center_60%]"

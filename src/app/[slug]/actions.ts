@@ -7,6 +7,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { recordCheckoutNewsletterConsent } from "@/lib/newsletter/subscribe";
 import { prisma } from "@/lib/db";
+import { LIVE_ACCOUNT } from "@/lib/account-status";
 import { sendVideoCallBookingEmail, sendInstructorNewVideoCallBookingEmail } from "@/lib/email";
 import { finalizeVideoCallPayment } from "@/lib/video-call-booking";
 import { finalizeEbookPurchase } from "@/lib/ebook-purchase";
@@ -29,8 +30,8 @@ export async function joinWaitlist(input: {
     return { ok: false, error: "Please enter your name and email." };
   }
 
-  const cls = await prisma.yogaClass.findUnique({
-    where: { id: input.classId },
+  const cls = await prisma.yogaClass.findFirst({
+    where: { id: input.classId, instructor: { user: LIVE_ACCOUNT } },
     include: { instructor: { select: { slug: true } } },
   });
 
@@ -80,8 +81,8 @@ export async function subscribeToNewsletter(input: {
   const email = parsed.data.email.toLowerCase();
   const name = parsed.data.name || null;
 
-  const instructor = await prisma.instructor.findUnique({
-    where: { slug: parsed.data.slug },
+  const instructor = await prisma.instructor.findFirst({
+    where: { slug: parsed.data.slug, user: LIVE_ACCOUNT },
     select: {
       id: true,
       planTier: true,
@@ -164,8 +165,8 @@ export async function bookVideoCall(input: {
   const name = parsed.data.name;
   const email = parsed.data.email.toLowerCase();
 
-  const instructor = await prisma.instructor.findUnique({
-    where: { slug: parsed.data.slug },
+  const instructor = await prisma.instructor.findFirst({
+    where: { slug: parsed.data.slug, user: LIVE_ACCOUNT },
     select: {
       id: true,
       planTier: true,
@@ -385,8 +386,8 @@ export async function buyEbook(input: {
   const name = parsed.data.name;
   const email = parsed.data.email.toLowerCase();
 
-  const instructor = await prisma.instructor.findUnique({
-    where: { slug: parsed.data.slug },
+  const instructor = await prisma.instructor.findFirst({
+    where: { slug: parsed.data.slug, user: LIVE_ACCOUNT },
     select: {
       id: true,
       planTier: true,

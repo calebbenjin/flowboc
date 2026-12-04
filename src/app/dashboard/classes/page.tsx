@@ -6,10 +6,10 @@ import { ClassesClient } from "./classes-client";
 
 export const metadata: Metadata = {
   title: "Classes — Flowboc",
-  description: "Create, publish and manage your yoga classes and series.",
+  description: "Create, publish and manage your classes and series.",
   openGraph: {
     title: "Classes — Flowboc",
-    description: "Create, publish and manage your yoga classes.",
+    description: "Create, publish and manage your classes.",
     type: "website",
   },
   twitter: { card: "summary_large_image" },

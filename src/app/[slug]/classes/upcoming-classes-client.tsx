@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useState, type CSSProperties } from "react";
 import { ArrowLeft, CalendarDays } from "lucide-react";
 import { SageClassCard } from "@/components/public/SageTheme";
-import { ClassCardClassic, type PublicClass } from "@/lib/public-page-layout";
+import type { PublicClass } from "@/lib/public-page-layout";
 import { publicFont, type PublicPageTemplate, type PublicPageFont } from "@/lib/public-page-theme";
 import { utcToZonedDateTime } from "@/lib/timezone";
 import { sageBackgroundStyle } from "@/lib/sage-background";
@@ -35,7 +35,6 @@ export function UpcomingClassesClient({
   const [joined, setJoined] = useState<string[]>([]);
   const font = publicFont(instructor.pageFont);
   const sage = instructor.pageTemplate === "SAGE";
-  const Card = sage ? SageClassCard : ClassCardClassic;
   const dates = [
     ...new Set(classes.map((cls) => utcToZonedDateTime(new Date(cls.startAt), cls.timezone).date)),
   ];
@@ -46,7 +45,7 @@ export function UpcomingClassesClient({
   );
   return (
     <div
-      className={`public-personalized min-h-screen ${sage ? "sage-page" : "bg-sand/20"}`}
+      className={`public-personalized min-h-screen ${sage ? "sage-page" : "bg-white"}`}
       style={
         {
           "--theme": instructor.themeColor,
@@ -123,7 +122,7 @@ export function UpcomingClassesClient({
         </label>
         <div className="mt-6 space-y-4">
           {filtered.map((cls) => (
-            <Card
+            <SageClassCard
               key={cls.id}
               c={cls}
               slug={instructor.slug}

@@ -228,7 +228,7 @@ export function ClassDetailClient({
     try {
       const result = await cancelBooking(bookingId);
       if (result.ok) {
-        toast.success("Booking cancelled");
+        toast.success(result.message);
         router.refresh();
       } else {
         toast.error(result.error);

@@ -8,11 +8,11 @@ import {
   Check,
   CalendarX2,
   Leaf,
-  Mail,
   Loader2,
   Send,
   Video,
   ArrowRight,
+  Layers,
   Link2,
   Facebook,
   Linkedin,
@@ -21,7 +21,7 @@ import {
   Download,
 } from "lucide-react";
 import Link from "next/link";
-import { SageProfileHeader, SageClassCard, SageOfferCard } from "@/components/public/SageTheme";
+import { SageCoverSheet, SageClassCard, SageOfferCard } from "@/components/public/SageTheme";
 import { sageBackgroundStyle } from "@/lib/sage-background";
 import { publicFont } from "@/lib/public-page-theme";
 import { Button } from "@/components/ui/button";
@@ -64,12 +64,12 @@ import {
 } from "@/lib/public-page-background";
 import { toast } from "sonner";
 import { CookieSettingsButton } from "@/components/CookieBanner";
+import { FitnessPage } from "@/components/public/FitnessPage";
 import {
   socialIcons,
   socialHref,
+  linkIconFor,
   groupPublicClasses,
-  classCardByLayout,
-  layoutListClassName,
   type PublicInstructor,
   type PublicClass,
 } from "@/lib/public-page-layout";
@@ -106,7 +106,7 @@ function ShareDialog({
     if (open) setUrl(window.location.href);
   }, [open]);
 
-  const shareText = `${instructor.name} — Book a yoga class`;
+  const shareText = `${instructor.name} — Book a class`;
 
   const handleCopy = async () => {
     await navigator.clipboard.writeText(url);
@@ -312,7 +312,7 @@ function CornerBadges({ instructor }: { instructor: PublicInstructor }) {
   );
 }
 
-function NewsletterSignupDialog({ slug, sage = false }: { slug: string; sage?: boolean }) {
+function NewsletterSignupDialog({ slug }: { slug: string }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
@@ -340,18 +340,9 @@ function NewsletterSignupDialog({ slug, sage = false }: { slug: string; sage?: b
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
-        <Button
-          variant="quiet"
-          size="sm"
-          className={sage ? "sage-link-row h-auto" : "flex items-center gap-2 rounded-md"}
-        >
-          {sage ? (
-            <Mail className="size-5 shrink-0" aria-hidden="true" />
-          ) : (
-            <Send className="size-4 shrink-0" />
-          )}
+        <Button variant="quiet" size="sm" className="flex items-center gap-2 rounded-md">
+          <Send className="size-4 shrink-0" />
           <span className="flex-1">Join my newsletter</span>
-          {sage ? <ArrowRight className="size-4 shrink-0" /> : null}
         </Button>
       </DialogTrigger>
       <DialogContent className="sm:max-w-md">
@@ -397,6 +388,72 @@ function NewsletterSignupDialog({ slug, sage = false }: { slug: string; sage?: b
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+// Sage's newsletter block: an inline dark panel, so signing up is one field
+// and one tap instead of opening a dialog.
+function NewsletterCard({ slug }: { slug: string }) {
+  const [email, setEmail] = useState("");
+  const [website, setWebsite] = useState(""); // honeypot, kept off-screen
+  const [pending, setPending] = useState(false);
+  const [subscribed, setSubscribed] = useState(false);
+
+  async function handleSubmit(e: React.FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    setPending(true);
+    try {
+      const result = await subscribeToNewsletter({ slug, email, website });
+      if (result.ok) {
+        setSubscribed(true);
+        setEmail("");
+      } else {
+        toast.error(result.error);
+      }
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <section className="newsletter-card" aria-labelledby="newsletter-card-heading">
+      <h2 id="newsletter-card-heading">Get the week&apos;s schedule</h2>
+      <p>New classes and open spots, straight to your inbox.</p>
+      {subscribed ? (
+        <p role="status" className="newsletter-card-done">
+          <Check className="size-4 shrink-0" aria-hidden="true" /> You&apos;re subscribed. See you
+          in class.
+        </p>
+      ) : (
+        <form className="newsletter-card-form" onSubmit={(e) => void handleSubmit(e)}>
+          <label htmlFor="newsletter-card-email" className="sr-only">
+            Email
+          </label>
+          <input
+            id="newsletter-card-email"
+            type="email"
+            required
+            autoComplete="email"
+            value={email}
+            onChange={(e) => setEmail(e.target.value)}
+            placeholder="you@example.com"
+          />
+          <div className="sr-only" aria-hidden="true">
+            <label htmlFor="newsletter-card-website">Website</label>
+            <input
+              id="newsletter-card-website"
+              tabIndex={-1}
+              autoComplete="off"
+              value={website}
+              onChange={(e) => setWebsite(e.target.value)}
+            />
+          </div>
+          <button type="submit" disabled={pending}>
+            {pending ? <Loader2 className="size-4 animate-spin" aria-label="Joining" /> : "Join"}
+          </button>
+        </form>
+      )}
+    </section>
   );
 }
 
@@ -689,90 +746,21 @@ function VideoCallCard({ instructor }: { instructor: PublicInstructor }) {
   const canBook = !isPaid || instructor.payoutConnected;
 
   return (
-    <div className={revealClass}>
-      {instructor.pageTemplate === "SAGE" ? (
-        <SageOfferCard
-          kind="call"
-          title={title}
-          description={instructor.videoCallDescription}
-          imageUrl={instructor.videoCallImageUrl}
-          price={price}
-          currency={instructor.currency}
-          available={canBook}
-          onClick={() => {
-            setVerifyState({ status: "idle" });
-            setOpen(true);
-          }}
-        />
-      ) : (
-        <article className="surface mb-2 items-center gap-4 p-4 sm:p-5">
-          {instructor.videoCallImageUrl ? (
-            <div className="w-full flex gap-x-4 mb-2">
-              <Image
-                src={instructor.videoCallImageUrl}
-                alt=""
-                width={80}
-                height={80}
-                sizes="80px"
-                className="size-18 shrink-0 rounded-lg object-cover sm:size-20"
-              />
-              <div>
-                <h2 className="text-sm font-medium sm:text-lg uppercase">{title}</h2>
-                {instructor.videoCallDescription && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {instructor.videoCallDescription}
-                  </p>
-                )}
-                <p className="mt-1 text-lg font-semibold" style={{ color: "var(--theme)" }}>
-                  {isPaid ? money(price, instructor.currency) : "FREE"}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="min-w-0 flex gap-x-4 mb-2">
-              <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-(--theme)/12 text-(--theme) sm:size-20">
-                <Video className="size-6" />
-              </div>
-              <div>
-                <h2 className="text-base font-medium sm:text-lg uppercase">{title}</h2>
-                {instructor.videoCallDescription && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {instructor.videoCallDescription}
-                  </p>
-                )}
-                <p className="mt-1 text-base font-semibold" style={{ color: "var(--theme)" }}>
-                  {isPaid ? money(price, instructor.currency) : "FREE"}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4">
-            <div className="w-full flex items-end justify-end space-y-2">
-              {canBook ? (
-                <Button
-                  // size="sm"
-                  className="relative flex items-center gap-2 py-5 rounded-sm shrink-0 bg-(--theme) text-white hover:bg-(--theme) w-full sm:px-20 px-10"
-                  onClick={() => {
-                    // A fresh manual click shouldn't inherit a stale
-                    // confirming/error/done state left over from an earlier
-                    // ?reference= check.
-                    setVerifyState({ status: "idle" });
-                    setOpen(true);
-                  }}
-                >
-                  <span className="font-extrabold absolute left-4">FIND A TIME</span>{" "}
-                  <ArrowRight className="size-4 absolute right-4" />
-                </Button>
-              ) : (
-                <Button variant="quiet" size="sm" disabled className="shrink-0">
-                  Coming soon
-                </Button>
-              )}
-            </div>
-          </div>
-        </article>
-      )}
+    // Standard pages use the Sage offer card too; Sage spaces blocks with a gap.
+    <div className={cn(revealClass, instructor.pageTemplate !== "SAGE" && "mb-4")}>
+      <SageOfferCard
+        kind="call"
+        title={title}
+        description={instructor.videoCallDescription}
+        imageUrl={instructor.videoCallImageUrl}
+        price={price}
+        currency={instructor.currency}
+        available={canBook}
+        onClick={() => {
+          setVerifyState({ status: "idle" });
+          setOpen(true);
+        }}
+      />
       <BookCallDialog
         open={open}
         onOpenChange={setOpen}
@@ -984,86 +972,21 @@ function EbookCard({ instructor }: { instructor: PublicInstructor }) {
   const canBuy = !isPaid || instructor.payoutConnected;
 
   return (
-    <div className={revealClass}>
-      {instructor.pageTemplate === "SAGE" ? (
-        <SageOfferCard
-          kind="ebook"
-          title={title}
-          description={instructor.ebookDescription}
-          imageUrl={instructor.ebookCoverUrl}
-          price={price}
-          currency={instructor.currency}
-          available={canBuy}
-          onClick={() => {
-            setVerifyState({ status: "idle" });
-            setOpen(true);
-          }}
-        />
-      ) : (
-        <article className="surface mb-6 items-center gap-4 p-4 sm:p-5">
-          {instructor.ebookCoverUrl ? (
-            <div className="w-full flex gap-x-4 mb-2">
-              <Image
-                src={instructor.ebookCoverUrl}
-                alt=""
-                width={80}
-                height={80}
-                sizes="80px"
-                className="size-18 shrink-0 rounded-lg object-cover sm:size-20"
-              />
-              <div>
-                <h2 className="text-sm font-medium sm:text-lg uppercase">{title}</h2>
-                {instructor.ebookDescription && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {instructor.ebookDescription}
-                  </p>
-                )}
-                <p className="mt-1 text-lg font-semibold" style={{ color: "var(--theme)" }}>
-                  {isPaid ? money(price, instructor.currency) : "FREE"}
-                </p>
-              </div>
-            </div>
-          ) : (
-            <div className="min-w-0 flex gap-x-4 mb-2">
-              <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-(--theme)/12 text-(--theme) sm:size-20">
-                <Download className="size-6" />
-              </div>
-              <div>
-                <h2 className="text-base font-medium sm:text-lg uppercase">{title}</h2>
-                {instructor.ebookDescription && (
-                  <p className="mt-0.5 text-sm text-muted-foreground">
-                    {instructor.ebookDescription}
-                  </p>
-                )}
-                <p className="mt-1 text-base font-semibold" style={{ color: "var(--theme)" }}>
-                  {isPaid ? money(price, instructor.currency) : "FREE"}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="mt-4">
-            <div className="w-full flex items-end justify-end space-y-2">
-              {canBuy ? (
-                <Button
-                  className="relative flex items-center gap-2 py-5 rounded-sm shrink-0 bg-(--theme) text-white hover:bg-(--theme) w-full sm:px-20 px-10"
-                  onClick={() => {
-                    setVerifyState({ status: "idle" });
-                    setOpen(true);
-                  }}
-                >
-                  <span className="font-extrabold absolute left-4">GET IT</span>{" "}
-                  <ArrowRight className="size-4 absolute right-4" />
-                </Button>
-              ) : (
-                <Button variant="quiet" size="sm" disabled className="shrink-0">
-                  Coming soon
-                </Button>
-              )}
-            </div>
-          </div>
-        </article>
-      )}
+    // Standard pages use the Sage offer card too; Sage spaces blocks with a gap.
+    <div className={cn(revealClass, instructor.pageTemplate !== "SAGE" && "mb-4")}>
+      <SageOfferCard
+        kind="ebook"
+        title={title}
+        description={instructor.ebookDescription}
+        imageUrl={instructor.ebookCoverUrl}
+        price={price}
+        currency={instructor.currency}
+        available={canBuy}
+        onClick={() => {
+          setVerifyState({ status: "idle" });
+          setOpen(true);
+        }}
+      />
       <BuyEbookDialog
         open={open}
         onOpenChange={setOpen}
@@ -1077,6 +1000,41 @@ function EbookCard({ instructor }: { instructor: PublicInstructor }) {
   );
 }
 
+// One row linking to /[slug]/passes, where students compare and buy — the
+// public page stays a list of links rather than growing a checkout.
+function PassesCard({ instructor, sage }: { instructor: PublicInstructor; sage: boolean }) {
+  const passes = instructor.passes ?? [];
+  if (passes.length === 0 || !instructor.payoutConnected) return null;
+  const hasPacks = passes.some((p) => p.kind === "PACK");
+  const hasMemberships = passes.some((p) => p.kind === "MEMBERSHIP");
+  const title =
+    hasPacks && hasMemberships
+      ? "Class packs & memberships"
+      : hasPacks
+        ? "Class packs"
+        : "Memberships";
+  const cheapest = passes[0]!;
+
+  return (
+    <Link
+      href={`/${instructor.slug}/passes`}
+      className={cn(revealClass, "sage-link-row flex items-center gap-3 p-3", !sage && "mb-4")}
+    >
+      <span className="grid size-12 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
+        <Layers className="size-5" />
+      </span>
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block font-medium">{title}</span>
+        <span className="block truncate text-sm text-muted-foreground">
+          {passes.length === 1 ? cheapest.name : `${passes.length} options`} · from{" "}
+          {money(cheapest.price, instructor.currency)}
+        </span>
+      </span>
+      <ArrowRight className="size-4 shrink-0" />
+    </Link>
+  );
+}
+
 // Extracted so the "classes" content can be slotted into the reorderable
 // block loop in PublicPageClient alongside the video-call/ebook cards and
 // custom links — props are all already computed once in PublicPageClient
@@ -1087,57 +1045,42 @@ function ClassesSection({
   instructor,
   joinedWaitlist,
   setWaitlistOpenFor,
-  selectedOccurrence,
-  setSelectedOccurrence,
 }: {
   classes: PublicClass[];
   groups: ReturnType<typeof groupPublicClasses>;
   instructor: PublicInstructor;
   joinedWaitlist: Set<string>;
   setWaitlistOpenFor: Dispatch<SetStateAction<string | null>>;
-  selectedOccurrence: Record<string, string>;
-  setSelectedOccurrence: Dispatch<SetStateAction<Record<string, string>>>;
 }) {
-  if (instructor.pageTemplate === "SAGE" && groups.length > 0) {
+  // A series shows one card for its next date that still has room (or its
+  // first date when every one is full); the other dates are picked on the
+  // booking page.
+  const cards = groups.map((group) => {
+    if (group.type === "single") return { key: group.cls.id, cls: group.cls, moreDates: 0 };
+    const cls = group.occurrences.find((o) => o.spots > 0) ?? group.occurrences[0]!;
+    return { key: group.seriesId, cls, moreDates: group.occurrences.length - 1 };
+  });
+
+  if (instructor.pageTemplate === "SAGE" && cards.length > 0) {
     // The Sage page keeps the profile tight: at most SAGE_MAX_CLASSES cards
     // here, and the "Upcoming classes" row (rendered by the page) takes over
     // once there are more than that.
     return (
       <>
-        {groups.slice(0, SAGE_MAX_CLASSES).map((group) => {
-          const occurrences = group.type === "series" ? group.occurrences : [group.cls];
-          const selectedId =
-            group.type === "series" ? selectedOccurrence[group.seriesId] : undefined;
-          const cls = occurrences.find((item) => item.id === selectedId) ?? occurrences[0]!;
-          return (
-            <SageClassCard
-              key={group.type === "series" ? group.seriesId : group.cls.id}
-              c={cls}
-              slug={instructor.slug}
-              currency={instructor.currency}
-              onWaitlist={joinedWaitlist.has(cls.id)}
-              onJoinWaitlist={() => setWaitlistOpenFor(cls.id)}
-              {...(group.type === "series"
-                ? {
-                    dateChips: {
-                      occurrences,
-                      selectedId: cls.id,
-                      onSelect: (id: string) =>
-                        setSelectedOccurrence((previous) => ({
-                          ...previous,
-                          [group.seriesId]: id,
-                        })),
-                    },
-                  }
-                : {})}
-            />
-          );
-        })}
+        {cards.slice(0, SAGE_MAX_CLASSES).map(({ key, cls, moreDates }) => (
+          <SageClassCard
+            key={key}
+            c={cls}
+            slug={instructor.slug}
+            currency={instructor.currency}
+            onWaitlist={joinedWaitlist.has(cls.id)}
+            onJoinWaitlist={() => setWaitlistOpenFor(cls.id)}
+            moreDates={moreDates}
+          />
+        ))}
       </>
     );
   }
-  const ClassCard = classCardByLayout[instructor.pageLayout];
-
   if (classes.length === 0) {
     return (
       <EmptyState
@@ -1149,47 +1092,25 @@ function ClassesSection({
     );
   }
 
+  // Standard pages use the Sage card too, but list every class.
   return (
-    <div className={`sm:my-10 my-4 ${layoutListClassName[instructor.pageLayout]}`}>
-      {groups.map((group, i) => {
-        const delay = Math.min(i, 6) * 0.08;
-
-        if (group.type === "single") {
-          return (
-            <div key={group.cls.id} className={revealClass} style={{ animationDelay: `${delay}s` }}>
-              <ClassCard
-                c={group.cls}
-                slug={instructor.slug}
-                currency={instructor.currency}
-                onWaitlist={joinedWaitlist.has(group.cls.id)}
-                onJoinWaitlist={() => setWaitlistOpenFor(group.cls.id)}
-              />
-            </div>
-          );
-        }
-
-        const selectedId = selectedOccurrence[group.seriesId] ?? group.occurrences[0]!.id;
-        const selected =
-          group.occurrences.find((o) => o.id === selectedId) ?? group.occurrences[0]!;
-
-        return (
-          <div key={group.seriesId} className={revealClass} style={{ animationDelay: `${delay}s` }}>
-            <ClassCard
-              c={selected}
-              slug={instructor.slug}
-              currency={instructor.currency}
-              onWaitlist={joinedWaitlist.has(selected.id)}
-              onJoinWaitlist={() => setWaitlistOpenFor(selected.id)}
-              dateChips={{
-                occurrences: group.occurrences,
-                selectedId: selected.id,
-                onSelect: (id) =>
-                  setSelectedOccurrence((prev) => ({ ...prev, [group.seriesId]: id })),
-              }}
-            />
-          </div>
-        );
-      })}
+    <div className="my-4 flex flex-col gap-4 sm:my-10">
+      {cards.map(({ key, cls, moreDates }, i) => (
+        <div
+          key={key}
+          className={revealClass}
+          style={{ animationDelay: `${Math.min(i, 6) * 0.08}s` }}
+        >
+          <SageClassCard
+            c={cls}
+            slug={instructor.slug}
+            currency={instructor.currency}
+            onWaitlist={joinedWaitlist.has(cls.id)}
+            onJoinWaitlist={() => setWaitlistOpenFor(cls.id)}
+            moreDates={moreDates}
+          />
+        </div>
+      ))}
     </div>
   );
 }
@@ -1205,7 +1126,6 @@ export function PublicPageClient({
 }) {
   const [waitlistOpenFor, setWaitlistOpenFor] = useState<string | null>(null);
   const [joinedWaitlist, setJoinedWaitlist] = useState<Set<string>>(new Set());
-  const [selectedOccurrence, setSelectedOccurrence] = useState<Record<string, string>>({});
 
   const isSage = instructor.pageTemplate === "SAGE";
   const font = publicFont(instructor.pageFont);
@@ -1236,11 +1156,139 @@ export function PublicPageClient({
       : "text-white/85 font-medium drop-shadow-sm"
     : "text-muted-foreground";
 
+  function renderBlock(token: string) {
+    if (token === "VIDEO_CALL") {
+      return <VideoCallCard key={token} instructor={instructor} />;
+    }
+    if (token === "EBOOK") {
+      return <EbookCard key={token} instructor={instructor} />;
+    }
+    if (token === "PASSES") {
+      return <PassesCard key={token} instructor={instructor} sage={isSage} />;
+    }
+    if (token === "CLASSES") {
+      return (
+        <ClassesSection
+          key={token}
+          classes={classes}
+          groups={groups}
+          instructor={instructor}
+          joinedWaitlist={joinedWaitlist}
+          setWaitlistOpenFor={setWaitlistOpenFor}
+        />
+      );
+    }
+    const link = instructor.links.find((l) => l.id === token.slice("LINK:".length));
+    if (!link) return null;
+    const LinkIcon = linkIconFor(link.url);
+    return (
+      <a
+        key={token}
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        onClick={() => trackLinkClick(link.id)}
+        className={cn("sage-link-row flex items-center gap-3 p-3", !isSage && "mb-4")}
+      >
+        {link.imageUrl ? (
+          <Image
+            src={link.imageUrl}
+            alt=""
+            width={48}
+            height={48}
+            sizes="48px"
+            className="size-12 shrink-0 rounded-lg object-cover"
+          />
+        ) : (
+          <span className="grid size-12 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
+            <LinkIcon className="size-5" aria-hidden="true" />
+          </span>
+        )}
+        <span className="min-w-0 flex-1 truncate text-left">{link.label}</span>
+        <ArrowRight className="size-4 shrink-0" />
+      </a>
+    );
+  }
+
+  const waitlistDialog = (
+    <WaitlistDialog
+      slug={instructor.slug}
+      classId={waitlistOpenFor}
+      classLabel={classes.find((c) => c.id === waitlistOpenFor)?.name}
+      onOpenChange={(open) => !open && setWaitlistOpenFor(null)}
+      onJoined={(id) => {
+        setJoinedWaitlist((prev) => new Set(prev).add(id));
+        setWaitlistOpenFor(null);
+      }}
+    />
+  );
+
+  // Fitness templates (Pulse on Starter, Peak on Pro) have their own
+  // layout: packs and memberships first, then the schedule, then the rest
+  // of the instructor's blocks in their chosen order.
+  if (instructor.pageTemplate === "PULSE" || instructor.pageTemplate === "PEAK") {
+    const dark = instructor.pageTemplate === "PEAK";
+    return (
+      <div
+        style={
+          {
+            "--theme": instructor.themeColor,
+            "--theme-on": isColorBright(instructor.themeColor) ? "#111114" : "#ffffff",
+            "--public-heading": "var(--font-dm-sans), sans-serif",
+            "--public-body": "var(--font-dm-sans), sans-serif",
+          } as CSSProperties
+        }
+      >
+        <FitnessPage
+          variant={dark ? "peak" : "pulse"}
+          instructor={instructor}
+          classes={classes}
+          joinedWaitlist={joinedWaitlist}
+          onJoinWaitlist={setWaitlistOpenFor}
+          blocks={blockOrder.filter((t) => t !== "CLASSES" && t !== "PASSES").map(renderBlock)}
+          newsletter={
+            instructor.newsletterEnabled !== false ? (
+              <NewsletterSignupDialog slug={instructor.slug} />
+            ) : null
+          }
+          footer={
+            <footer
+              className={cn(
+                "flex flex-col items-center gap-2 pb-8 text-xs",
+                dark ? "text-white/50" : "text-black/50",
+              )}
+            >
+              <nav className="flex flex-wrap justify-center gap-x-3 gap-y-1" aria-label="Legal">
+                <a href="/privacy" className="hover:underline">
+                  Privacy
+                </a>
+                <a href="/terms" className="hover:underline">
+                  Terms
+                </a>
+                <a href="/contact" className="hover:underline">
+                  Report
+                </a>
+                <CookieSettingsButton className="hover:underline" />
+              </nav>
+              <p>
+                Booking powered by{" "}
+                <Link href="/" className="font-semibold">
+                  Flowboc
+                </Link>
+              </p>
+            </footer>
+          }
+        />
+        {waitlistDialog}
+      </div>
+    );
+  }
+
   return (
     <div
       className={cn(
         "public-personalized",
-        isSage ? "sage-page" : "min-h-screen bg-sand/10 bg-cover bg-center bg-fixed",
+        isSage ? "sage-page" : "min-h-screen bg-white bg-cover bg-center bg-fixed",
       )}
       style={
         {
@@ -1266,48 +1314,100 @@ export function PublicPageClient({
       >
         <div
           className={
-            isSage
-              ? "mx-auto max-w-3xl px-4 pb-6 sm:px-6"
-              : "mx-auto max-w-3xl px-4 pt-14 pb-6 lg:px-0"
+            isSage ? "mx-auto max-w-3xl px-4 sm:px-6" : "mx-auto max-w-3xl px-4 pt-14 pb-6 lg:px-0"
           }
         >
           {isSage ? (
-            <SageProfileHeader instructor={instructor} />
-          ) : (
-            <div className={revealClass}>
-              <header className="flex flex-col gap-4 px-2 sm:flex-row items-center sm:mb-8 mb-6">
-                {instructor.photoUrl ? (
-                  <Image
-                    src={instructor.photoUrl}
-                    alt={instructor.name}
-                    width={192}
-                    height={192}
-                    priority
-                    sizes="(min-width: 640px) 192px, 152px"
-                    className={cn(
-                      "sm:size-48 size-38 rounded-full object-cover shadow-2xl",
-                      hasBg && "ring-4 ring-white/80",
-                    )}
-                  />
-                ) : (
-                  <div
-                    className={cn(
-                      "grid size-40 shrink-0 place-items-center rounded-full bg-clay/12 text-2xl font-medium text-clay",
-                      hasBg && "ring-4 ring-white/80",
-                    )}
-                  >
-                    {instructor.name
-                      .split(" ")
-                      .map((n) => n[0])
-                      .join("")}
-                  </div>
+            <SageCoverSheet instructor={instructor} style={sageBackgroundStyle(instructor)}>
+              <div className="sage-blocks">
+                {blockOrder.map(renderBlock)}
+                {groups.length > SAGE_MAX_CLASSES && (
+                  <Link href={`/${instructor.slug}/classes`} className="sage-link-row">
+                    <Leaf className="size-5 shrink-0" aria-hidden="true" />
+                    <span className="flex-1">Upcoming classes</span>
+                    <ArrowRight className="size-4 shrink-0" />
+                  </Link>
                 )}
-                <div className="flex-1">
-                  <div className="flex flex-wrap items-center text-center sm:justify-start justify-center gap-3">
-                    <h1 className={cn("sm:text-3xl text-2xl", heroTextClass)}>{instructor.name}</h1>
+                {instructor.newsletterEnabled !== false && (
+                  <NewsletterCard slug={instructor.slug} />
+                )}
+              </div>
+              {waitlistDialog}
+              <footer className="sage-footer">
+                <p>
+                  Powered by{" "}
+                  <Link href="/" className="display">
+                    Flowboc
+                  </Link>
+                </p>
+                <nav className="mt-3 flex justify-center gap-4 text-[10px]" aria-label="Legal">
+                  <Link href="/privacy">Privacy</Link>
+                  <Link href="/terms">Terms</Link>
+                  <Link href="/contact">Report</Link>
+                  <CookieSettingsButton />
+                </nav>
+              </footer>
+            </SageCoverSheet>
+          ) : (
+            <>
+              <div className={revealClass}>
+                <header className="mb-6 px-2 sm:mb-8">
+                  <div className="flex items-center gap-4 sm:gap-5">
+                    {instructor.photoUrl ? (
+                      <Image
+                        src={instructor.photoUrl}
+                        alt={instructor.name}
+                        width={112}
+                        height={112}
+                        priority
+                        sizes="(min-width: 640px) 112px, 88px"
+                        className={cn(
+                          "size-22 shrink-0 rounded-full object-cover shadow-xl sm:size-28",
+                          hasBg && "ring-4 ring-white/80",
+                        )}
+                      />
+                    ) : (
+                      <div
+                        className={cn(
+                          "grid size-22 shrink-0 place-items-center rounded-full bg-clay/12 text-2xl font-medium text-clay sm:size-28",
+                          hasBg && "ring-4 ring-white/80",
+                        )}
+                      >
+                        {instructor.name
+                          .split(" ")
+                          .map((n) => n[0])
+                          .slice(0, 2)
+                          .join("")}
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <h1 className={cn("text-2xl sm:text-3xl", heroTextClass)}>
+                        {instructor.name}
+                      </h1>
+                      {instructor.specialties.length > 0 && (
+                        <p
+                          className={cn(
+                            "mt-1.5 text-[11px] uppercase tracking-[0.16em]",
+                            heroSecondaryTextClass,
+                          )}
+                        >
+                          {instructor.specialties.join(" · ")}
+                        </p>
+                      )}
+                    </div>
                   </div>
+                  {instructor.bio && (
+                    <p
+                      className={cn(
+                        "mt-4 max-w-xl text-sm leading-relaxed sm:text-base",
+                        heroSecondaryTextClass,
+                      )}
+                    >
+                      {instructor.bio}
+                    </p>
+                  )}
                   {instructor.socials.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center sm:justify-start justify-center gap-2">
+                    <div className="mt-4 flex flex-wrap items-center gap-2">
                       {instructor.socials.map((s) => {
                         const Icon = socialIcons[s.platform] ?? Instagram;
                         return (
@@ -1328,195 +1428,43 @@ export function PublicPageClient({
                       })}
                     </div>
                   )}
-                  {instructor.bio && (
-                    <p
-                      className={cn(
-                        "mt-2 max-w-md sm:text-left text-center smtext-base text-sm leading-relaxed",
-                        heroSecondaryTextClass,
-                      )}
-                    >
-                      {instructor.bio}
-                    </p>
-                  )}
-                  {instructor.specialties.length > 0 && (
-                    <div className="mt-4 flex flex-wrap items-center sm:justify-start justify-center gap-2">
-                      {instructor.specialties.map((s) => (
-                        <span
-                          key={s}
-                          className={cn(
-                            "rounded-full px-3 py-1 text-xs",
-                            hasBg
-                              ? "bg-white/90 text-foreground shadow-sm"
-                              : "bg-accent text-accent-foreground",
-                          )}
-                        >
-                          {s}
-                        </span>
-                      ))}
-                    </div>
-                  )}
-                  <div
-                    className={cn(
-                      "mt-4 flex flex-wrap sm:justify-start justify-center gap-2 text-sm",
-                      heroSecondaryTextClass,
-                    )}
-                  >
-                    {instructor.newsletterEnabled !== false && (
-                      <div className="flex items-center gap-2">
-                        <NewsletterSignupDialog slug={instructor.slug} />
-                      </div>
-                    )}
-                    {/* {instructor.location && (
-                <span className="inline-flex items-center gap-1.5">
-                  <MapPin className="size-4" /> {instructor.location}
-                </span>
-              )} */}
-                    {/* <span className="inline-flex items-center gap-1.5">
-                <Mail className="size-4" /> {instructor.email}
-              </span> */}
-                    {/* {instructor.phone && (
-                <span className="inline-flex items-center gap-1.5">
-                  <Phone className="size-4" /> {instructor.phone}
-                </span>
-              )} */}
-                  </div>
-                </div>
-              </header>
-            </div>
-          )}
-
-          <div className={isSage ? "sage-blocks" : "my-2"}>
-            {blockOrder.map((token) => {
-              if (token === "VIDEO_CALL") {
-                return <VideoCallCard key={token} instructor={instructor} />;
-              }
-              if (token === "EBOOK") {
-                return <EbookCard key={token} instructor={instructor} />;
-              }
-              if (token === "CLASSES") {
-                return (
-                  <ClassesSection
-                    key={token}
-                    classes={classes}
-                    groups={groups}
-                    instructor={instructor}
-                    joinedWaitlist={joinedWaitlist}
-                    setWaitlistOpenFor={setWaitlistOpenFor}
-                    selectedOccurrence={selectedOccurrence}
-                    setSelectedOccurrence={setSelectedOccurrence}
-                  />
-                );
-              }
-              const link = instructor.links.find((l) => l.id === token.slice("LINK:".length));
-              if (!link) return null;
-              return (
-                <a
-                  key={token}
-                  href={link.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => trackLinkClick(link.id)}
+                </header>
+              </div>
+              <div className="my-2">{blockOrder.map(renderBlock)}</div>
+              {waitlistDialog}
+              <div className="mt-12 flex flex-col items-center gap-5 pb-4">
+                <Button
+                  asChild
+                  variant="clay"
+                  className="rounded-full bg-white text-black px-8 py-5 font-semibold shadow-sm"
+                >
+                  <a href="/auth">Get your own Flowboc</a>
+                </Button>
+                <div
                   className={cn(
-                    isSage
-                      ? "sage-link-row"
-                      : "surface mb-4 block font-medium transition-colors hover:bg-accent",
-                    link.imageUrl ? "flex items-center gap-3 p-3" : "px-6 py-4 text-center",
+                    "flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs",
+                    heroSecondaryTextClass,
                   )}
                 >
-                  {link.imageUrl && (
-                    <Image
-                      src={link.imageUrl}
-                      alt=""
-                      width={48}
-                      height={48}
-                      sizes="48px"
-                      className="size-12 shrink-0 rounded-lg object-cover"
-                    />
-                  )}
-                  <span
-                    className={link.imageUrl ? "min-w-0 flex-1 truncate text-center" : undefined}
-                  >
-                    {link.label}
-                  </span>
-                  {isSage ? <ArrowRight className="size-4 shrink-0" /> : null}
-                </a>
-              );
-            })}
-            {isSage ? (
-              <>
-                {groups.length > SAGE_MAX_CLASSES && (
-                  <Link href={`/${instructor.slug}/classes`} className="sage-link-row">
-                    <Leaf className="size-5 shrink-0" aria-hidden="true" />
-                    <span className="flex-1">Upcoming classes</span>
-                    <ArrowRight className="size-4 shrink-0" />
-                  </Link>
-                )}
-                {instructor.newsletterEnabled !== false && (
-                  <NewsletterSignupDialog slug={instructor.slug} sage />
-                )}
-              </>
-            ) : null}
-          </div>
-
-          <WaitlistDialog
-            slug={instructor.slug}
-            classId={waitlistOpenFor}
-            classLabel={classes.find((c) => c.id === waitlistOpenFor)?.name}
-            onOpenChange={(open) => !open && setWaitlistOpenFor(null)}
-            onJoined={(id) => {
-              setJoinedWaitlist((prev) => new Set(prev).add(id));
-              setWaitlistOpenFor(null);
-            }}
-          />
-
-          {isSage ? (
-            <footer className="sage-footer">
-              <p>
-                Powered by{" "}
-                <Link href="/" className="display">
-                  Flowboc
-                </Link>
-              </p>
-              <nav className="mt-3 flex justify-center gap-4 text-[10px]" aria-label="Legal">
-                <Link href="/privacy">Privacy</Link>
-                <Link href="/terms">Terms</Link>
-                <Link href="/contact">Report</Link>
-                <CookieSettingsButton />
-              </nav>
-            </footer>
-          ) : (
-            <div className="mt-12 flex flex-col items-center gap-5 pb-4">
-              <Button
-                asChild
-                variant="clay"
-                className="rounded-full bg-white text-black px-8 py-5 font-semibold shadow-sm"
-              >
-                <a href="/auth">Get your own Flowboc</a>
-              </Button>
-              <div
-                className={cn(
-                  "flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-xs",
-                  heroSecondaryTextClass,
-                )}
-              >
-                <a href="/privacy" className="hover:underline">
-                  Privacy
-                </a>
-                <span>·</span>
-                <a href="/terms" className="hover:underline">
-                  Terms
-                </a>
-                <span>·</span>
-                <a href="/contact" className="hover:underline">
-                  Report
-                </a>
-                <span>·</span>
-                <CookieSettingsButton className="hover:underline" />
+                  <a href="/privacy" className="hover:underline">
+                    Privacy
+                  </a>
+                  <span>·</span>
+                  <a href="/terms" className="hover:underline">
+                    Terms
+                  </a>
+                  <span>·</span>
+                  <a href="/contact" className="hover:underline">
+                    Report
+                  </a>
+                  <span>·</span>
+                  <CookieSettingsButton className="hover:underline" />
+                </div>
+                <p className="text-center text-xs text-muted-foreground">
+                  Booking powered by <span className="display text-foreground">Flowboc</span>
+                </p>
               </div>
-              <p className="text-center text-xs text-muted-foreground">
-                Booking powered by <span className="display text-foreground">Flowboc</span>
-              </p>
-            </div>
+            </>
           )}
         </div>
       </div>

@@ -22,7 +22,7 @@ export default async function BookingPage({
   const instructor = await getCurrentInstructor();
   if (!instructor) redirect("/onboarding");
   const tab = (await searchParams).tab === "content" ? "content" : "design";
-  const [links, classesCount] = await Promise.all([
+  const [links, classesCount, passesCount] = await Promise.all([
     // All links, active or not — a deactivated link stays manageable and
     // orderable here, it just won't render on the public page.
     prisma.instructorLink.findMany({
@@ -34,6 +34,13 @@ export default async function BookingPage({
         instructorId: instructor.id,
         status: { in: ["PUBLISHED", "FULL"] },
         startAt: { gte: new Date() },
+      },
+    }),
+    prisma.passProduct.count({
+      where: {
+        instructorId: instructor.id,
+        active: true,
+        ...(canUseProOffers(instructor) ? {} : { kind: "PACK" as const }),
       },
     }),
   ]);
@@ -86,6 +93,7 @@ export default async function BookingPage({
           ebookEnabled={canUseProOffers(instructor) && instructor.ebookEnabled}
           ebookTitle={instructor.ebookTitle}
           classesCount={classesCount}
+          passesCount={passesCount}
         />
       )}
     </DashboardShell>

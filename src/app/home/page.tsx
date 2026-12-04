@@ -32,7 +32,7 @@ import { siteMarkets, siteName, siteUrl } from "@/lib/site";
 
 const title = "Flowboc — Booking software for yoga instructors in Africa";
 const description =
-  "Create your class, share your link, get booked and paid in your local currency. Flowboc handles classes, payments, students and reminders for independent yoga instructors in Nigeria, Ghana, Kenya, South Africa and West Africa.";
+  "Create your class, share your link, get booked and paid in your local currency. Flowboc handles classes, payments, students and reminders for independent yoga, pilates, barre, fitness and dance instructors in Nigeria, Ghana, Kenya, South Africa and West Africa.";
 
 export const metadata: Metadata = {
   title,

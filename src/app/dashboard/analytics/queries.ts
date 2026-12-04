@@ -74,6 +74,10 @@ async function loadAnalytics(
           WHERE "instructorId"=${instructor.id} AND "paymentStatus"='PAID' AND "createdAt">=${earliest}
         UNION ALL SELECT 'EBOOK',currency::text,amount,"createdAt",1 FROM "EbookPurchase"
           WHERE "instructorId"=${instructor.id} AND "paymentStatus"='PAID' AND "createdAt">=${earliest}
+        -- Packs and memberships are class income; 0 orders since each class
+        -- booked with one is already counted as a booking above.
+        UNION ALL SELECT 'CLASS',currency::text,amount,"createdAt",0 FROM "Pass"
+          WHERE "instructorId"=${instructor.id} AND "paymentStatus"='PAID' AND "createdAt">=${earliest}
       ) s GROUP BY week,s.kind,s.currency`),
     prisma.$queryRaw<ActivityRow[]>(Prisma.sql`
       SELECT to_char(date_trunc('week',s.at AT TIME ZONE 'UTC' AT TIME ZONE ${instructor.timezone}),'YYYY-MM-DD') AS week,s.kind,COUNT(*)::bigint AS count FROM (

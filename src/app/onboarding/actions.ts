@@ -4,14 +4,17 @@ import { canUseProDesign } from "@/lib/public-page-theme";
 import { onboardingAppearance } from "@/lib/onboarding-appearance";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { accountBlockedReason } from "@/lib/account-status";
 import { Prisma } from "@/generated/prisma/client";
 import { logAdminActivity } from "@/lib/admin-activity";
 import { payoutProviderForCurrency } from "@/lib/payout";
+import { currencies } from "@/lib/demo";
 import { consumeReferralCode, generateReferralCode } from "@/lib/referral-code";
 import { isReservedSlug, isValidSlugFormat } from "@/lib/reserved-slugs";
 import { slugify } from "@/lib/slug";
 import { newTrialEndsAt } from "@/lib/trial";
-import type { CurrencyCode } from "@/generated/prisma/enums";
+import { DISCIPLINES } from "@/lib/disciplines";
+import type { CurrencyCode, Discipline } from "@/generated/prisma/enums";
 
 // Referral attribution only makes sense the moment an Instructor is first
 // created — clears the code either way so it can't be consumed twice or
@@ -28,9 +31,25 @@ async function consumePendingReferral(
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
+// Accepts only real IANA zone names (what the browser reports).
+function validTimezone(zone: string | undefined): string | null {
+  if (!zone || zone.length > 64) return null;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: zone });
+    return zone;
+  } catch {
+    return null;
+  }
+}
+
 async function requireUserId(): Promise<string> {
   const session = await auth();
   if (!session?.user?.id) throw new Error("Not authenticated");
+  const user = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { suspendedAt: true, deletedAt: true },
+  });
+  if (!user || accountBlockedReason(user)) throw new Error("This account is not available");
   return session.user.id;
 }
 
@@ -61,11 +80,14 @@ export async function saveProfile(input: {
   bio?: string;
   phone?: string;
   instagramHandle?: string;
+  disciplines: Discipline[];
   specialties: string[];
   slug: string;
   currency: CurrencyCode;
   photoUrl?: string | null;
   mood?: string;
+  /** Browser timezone, sent on the first save only. */
+  timezone?: string;
 }): Promise<ActionResult> {
   const userId = await requireUserId();
   const name = input.name.trim();
@@ -74,6 +96,7 @@ export async function saveProfile(input: {
   if (!name) {
     return { ok: false, error: "Please enter a display name." };
   }
+  const disciplines = [...new Set(input.disciplines)].filter((d) => d in DISCIPLINES);
 
   const slugCheck = await checkSlugAvailable(slug);
   if (!slugCheck.available) {
@@ -94,6 +117,7 @@ export async function saveProfile(input: {
     return { ok: false, error: "Please upload a valid profile photo." };
   }
   const payoutProvider = payoutProviderForCurrency(input.currency);
+  const timezone = validTimezone(input.timezone);
   const existingInstructor = await prisma.instructor.findUnique({ where: { userId } });
 
   let instructor;
@@ -108,9 +132,11 @@ export async function saveProfile(input: {
             location: input.location?.trim() || null,
             bio: input.bio?.trim() || null,
             phone: input.phone?.trim() || null,
+            disciplines,
             specialties: input.specialties,
             currency: input.currency,
             payoutProvider,
+            ...(timezone ? { timezone } : {}),
           },
         })
       : await prisma.instructor.create({
@@ -123,9 +149,11 @@ export async function saveProfile(input: {
             location: input.location?.trim() || null,
             bio: input.bio?.trim() || null,
             phone: input.phone?.trim() || null,
+            disciplines,
             specialties: input.specialties,
             currency: input.currency,
             payoutProvider,
+            ...(timezone ? { timezone } : {}),
             trialEndsAt: newTrialEndsAt(),
             referralCode: await generateReferralCode(name),
             ...(user.pendingPlanTier ? { planTier: user.pendingPlanTier } : {}),
@@ -140,6 +168,15 @@ export async function saveProfile(input: {
       return { ok: false, error: "That link was just taken. Try another." };
     }
     throw err;
+  }
+
+  // Onboarding no longer has a design step, so Pro signups start on the Pro
+  // template; everyone can change it later in Design.
+  if (!existingInstructor && canUseProDesign(instructor)) {
+    await prisma.instructor.update({
+      where: { id: instructor.id },
+      data: { pageTemplate: "SAGE", themeColor: "#3e4935" },
+    });
   }
 
   if (!existingInstructor) {
@@ -190,8 +227,15 @@ export async function completeOnboarding(): Promise<ActionResult> {
 // onboarding gate both depend on one), so this creates a minimal one from
 // the account's name/email rather than leaving the user stuck in a redirect
 // loop back to /onboarding.
-export async function skipOnboarding(): Promise<ActionResult> {
+export async function skipOnboarding(
+  detected: { currency?: CurrencyCode; timezone?: string } = {},
+): Promise<ActionResult> {
   const userId = await requireUserId();
+  const currency =
+    detected.currency && currencies.some((c) => c.code === detected.currency)
+      ? detected.currency
+      : "NGN";
+  const timezone = validTimezone(detected.timezone);
 
   const existing = await prisma.instructor.findUnique({ where: { userId } });
   if (existing) {
@@ -228,8 +272,9 @@ export async function skipOnboarding(): Promise<ActionResult> {
         name,
         slug,
         email: user.email,
-        currency: "NGN",
-        payoutProvider: payoutProviderForCurrency("NGN"),
+        currency,
+        payoutProvider: payoutProviderForCurrency(currency),
+        ...(timezone ? { timezone } : {}),
         onboardingCompletedAt: new Date(),
         trialEndsAt: newTrialEndsAt(),
         referralCode: await generateReferralCode(name),

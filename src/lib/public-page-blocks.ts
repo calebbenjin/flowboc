@@ -1,4 +1,4 @@
-export const FIXED_BLOCK_TOKENS = ["VIDEO_CALL", "EBOOK", "CLASSES"] as const;
+export const FIXED_BLOCK_TOKENS = ["VIDEO_CALL", "EBOOK", "CLASSES", "PASSES"] as const;
 export type FixedBlockToken = (typeof FIXED_BLOCK_TOKENS)[number];
 
 export function linkToken(id: string): string {

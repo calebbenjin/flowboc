@@ -9,17 +9,11 @@ import {
   BookOpen,
   Check,
   Lock,
-  Mail,
   Pause,
   Play,
   RotateCcw,
 } from "lucide-react";
-import {
-  SageClassCard,
-  SageOfferCard,
-  SageProfileHeader,
-  SageSocialLinks,
-} from "@/components/public/SageTheme";
+import { SageClassCard, SageCoverSheet, SageOfferCard } from "@/components/public/SageTheme";
 import type { PublicClass } from "@/lib/public-page-layout";
 import styles from "./HeroBookingDemo.module.css";
 
@@ -65,7 +59,6 @@ export function HeroBookingDemo({
   staticPreview?: boolean;
   mood?: { page: string; bg: string };
 } = {}) {
-  const [newsletterOpen, setNewsletterOpen] = useState(false);
   const [subscribed, setSubscribed] = useState(false);
   const [internalStep, setInternalStep] = useState(0);
   const step = activeStep ?? internalStep;
@@ -163,87 +156,40 @@ export function HeroBookingDemo({
                   inert={staticPreview || undefined}
                   style={mood ? { background: mood.bg } : undefined}
                 >
-                  <SageProfileHeader
+                  <SageCoverSheet
+                    previewSocials
+                    style={mood ? { background: mood.bg } : { background: "#ffffff" }}
                     instructor={{
                       name: "Sarah Boone",
                       photoUrl: "/demo/sarah-boone.jpg",
                       bio: "Mindful movement. A little space for you.",
                       coverImageUrl: null,
-                      socials: [],
-                    }}
-                  />
-                  <div className={styles["socials"]}>
-                    <SageSocialLinks
-                      preview
-                      compact
-                      socials={[
+                      specialties: ["Vinyasa", "Yin", "Breathwork"],
+                      socials: [
                         { platform: "instagram", handle: "sarah-yoga" },
                         { platform: "youtube", handle: "sarah-yoga" },
                         { platform: "facebook", handle: "sarah-yoga" },
-                      ]}
-                    />
-                  </div>
-                  <div className={styles["classes"]}>
-                    <button
-                      type="button"
-                      className={`sage-link-row ${styles["newsletter"]}`}
-                      aria-expanded={newsletterOpen}
-                      onClick={() => {
-                        setPlaying(false);
-                        setNewsletterOpen(!newsletterOpen);
-                      }}
-                    >
-                      <Mail size={14} />
-                      <span>Join my newsletter</span>
-                      <ArrowRight size={14} />
-                    </button>
-                    {newsletterOpen && (
-                      <form
-                        className={styles["newsletterForm"]}
-                        onSubmit={(event) => {
-                          event.preventDefault();
-                          setSubscribed(true);
+                      ],
+                    }}
+                  >
+                    <div className={styles["classes"]}>
+                      <div
+                        onClickCapture={(event) => {
+                          if ((event.target as HTMLElement).closest("a")) {
+                            event.preventDefault();
+                            event.stopPropagation();
+                            startOffer("class");
+                          }
                         }}
                       >
-                        {subscribed ? (
-                          <p role="status">You’re on the list! This is a demo signup.</p>
-                        ) : (
-                          <>
-                            <label htmlFor="hero-newsletter-email">
-                              Get updates on new classes and openings.
-                            </label>
-                            <input
-                              id="hero-newsletter-email"
-                              type="email"
-                              placeholder="Your email address"
-                              required
-                            />
-                            <button type="submit">Subscribe</button>
-                            <p>Demo only · Your email is not saved.</p>
-                          </>
-                        )}
-                      </form>
-                    )}
-
-                    <p className={styles["eyebrow"]}>Upcoming classes</p>
-                    <div
-                      onClickCapture={(event) => {
-                        if ((event.target as HTMLElement).closest("a")) {
-                          event.preventDefault();
-                          event.stopPropagation();
-                          startOffer("class");
-                        }
-                      }}
-                    >
-                      <SageClassCard
-                        c={demoClass}
-                        slug="sarah-yoga-demo"
-                        currency="USD"
-                        onWaitlist={false}
-                        onJoinWaitlist={() => {}}
-                      />
-                    </div>
-                    <div className={styles["offers"]}>
+                        <SageClassCard
+                          c={demoClass}
+                          slug="sarah-yoga-demo"
+                          currency="USD"
+                          onWaitlist={false}
+                          onJoinWaitlist={() => {}}
+                        />
+                      </div>
                       <SageOfferCard
                         kind="call"
                         title="Private practice"
@@ -264,9 +210,39 @@ export function HeroBookingDemo({
                         available
                         onClick={() => startOffer("ebook")}
                       />
+                      <section className="newsletter-card" aria-label="Newsletter (demo)">
+                        <h2>Get the week&apos;s schedule</h2>
+                        <p>New classes and open spots, straight to your inbox.</p>
+                        {subscribed ? (
+                          <p role="status" className="newsletter-card-done">
+                            <Check size={14} aria-hidden="true" /> You&apos;re on the list! This is
+                            a demo signup.
+                          </p>
+                        ) : (
+                          <form
+                            className="newsletter-card-form"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              setPlaying(false);
+                              setSubscribed(true);
+                            }}
+                          >
+                            <label htmlFor="hero-newsletter-email" className="sr-only">
+                              Email (demo only, not saved)
+                            </label>
+                            <input
+                              id="hero-newsletter-email"
+                              type="email"
+                              placeholder="you@example.com"
+                              required
+                            />
+                            <button type="submit">Join</button>
+                          </form>
+                        )}
+                      </section>
+                      <p className={styles["pageFooter"]}>A little movement goes a long way.</p>
                     </div>
-                    <p className={styles["pageFooter"]}>A little movement goes a long way.</p>
-                  </div>
+                  </SageCoverSheet>
                 </div>
               ) : (
                 <div className={styles["checkout"]}>

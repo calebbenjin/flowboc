@@ -13,7 +13,7 @@ import { Providers } from "@/app/providers";
 const title = "Pricing";
 const socialTitle = "Flowboc pricing";
 const description =
-  "Simple plans for independent yoga instructors, priced in naira, cedi, shilling, rand and CFA. Start with a 14-day free trial.";
+  "Simple plans for independent yoga, pilates, fitness and dance instructors, priced in naira, cedi, shilling, rand and CFA. Start with a 14-day free trial.";
 
 export const metadata: Metadata = {
   title,

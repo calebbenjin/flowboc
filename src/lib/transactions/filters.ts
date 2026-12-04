@@ -1,5 +1,5 @@
 export type TransactionParams = Record<string, string | string[] | undefined>;
-export const TRANSACTION_TYPES = ["CLASS", "SESSION", "EBOOK"] as const;
+export const TRANSACTION_TYPES = ["CLASS", "SESSION", "EBOOK", "PASS"] as const;
 export const TRANSACTION_STATUSES = ["PAID", "PENDING", "FAILED", "REFUNDED", "CANCELLED"] as const;
 export const TRANSACTION_CURRENCIES = [
   "USD",

@@ -5,6 +5,8 @@ import {
   canUseProDesign,
   effectivePublicTheme,
   SAGE_COVER,
+  FITNESS_TEMPLATES,
+  STARTER_TEMPLATES,
   type PublicPageTemplate,
   type PublicPageFont,
 } from "@/lib/public-page-theme";
@@ -31,8 +33,8 @@ import { ProBadge, UpgradeModal } from "@/components/ProGate";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
-import type { BackgroundType, PageLayout } from "@/generated/prisma/enums";
-import { updateDesign } from "./actions";
+import type { BackgroundType } from "@/generated/prisma/enums";
+import { updateDesign, updateStarterTemplate } from "./actions";
 
 const THEME_PRESETS = [
   { label: "Indigo", value: "#6355ff" },
@@ -57,46 +59,6 @@ const GRADIENT_PRESETS: { label: string; from: string; to: string }[] = [
   { label: "Forest", from: "#16a34a", to: "#065f46" },
   { label: "Dusk", from: "#6355ff", to: "#111827" },
 ];
-
-const LAYOUT_OPTIONS: { value: PageLayout; label: string; body: string }[] = [
-  { value: "CLASSIC", label: "Classic", body: "Photo beside details, the current default." },
-  { value: "COMPACT", label: "Compact", body: "Dense text rows — no photos needed." },
-  { value: "COVER_GRID", label: "Cover grid", body: "Big photo-forward cards in a grid." },
-];
-
-function LayoutIcon({ layout }: { layout: PageLayout }) {
-  if (layout === "COMPACT") {
-    return (
-      <div className="space-y-1">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="h-2 rounded-sm bg-border" />
-        ))}
-      </div>
-    );
-  }
-  if (layout === "COVER_GRID") {
-    return (
-      <div className="grid grid-cols-2 gap-1">
-        {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="aspect-square h-5 w-full rounded-xs bg-border" />
-        ))}
-      </div>
-    );
-  }
-  return (
-    <div className="space-y-1.5">
-      {[0, 1].map((i) => (
-        <div key={i} className="flex gap-1.5">
-          <div className="size-4 shrink-0 rounded-sm bg-border" />
-          <div className="flex-1 space-y-1 pt-0.5">
-            <div className="h-1.5 w-3/4 rounded-sm bg-border" />
-            <div className="h-1.5 w-1/2 rounded-sm bg-border" />
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-}
 
 // Shared by the solid-color and gradient pickers below — a labeled swatch
 // grid plus a native color input for anything off the presets, same visual
@@ -152,8 +114,9 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const coverInputRef = useRef<HTMLInputElement>(null);
   const [pageTemplate, setPageTemplate] = useState<PublicPageTemplate>(
-    instructor.pageTemplate === "SAGE" ? "SAGE" : "STANDARD",
+    effectivePublicTheme(instructor).pageTemplate,
   );
+  const isFitness = FITNESS_TEMPLATES.includes(pageTemplate);
   const [pageFont, setPageFont] = useState<PublicPageFont>(
     PUBLIC_FONT_OPTIONS.some((font) => font.value === instructor.pageFont)
       ? (instructor.pageFont as PublicPageFont)
@@ -173,7 +136,8 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
   const [backgroundGradientTo, setBackgroundGradientTo] = useState(
     instructor.backgroundGradientTo ?? GRADIENT_PRESETS[0]!.to,
   );
-  const [pageLayout, setPageLayout] = useState<PageLayout>(instructor.pageLayout);
+  // Kept so saving doesn't change it; every template now uses the Sage class card.
+  const pageLayout = instructor.pageLayout;
   const [uploading, setUploading] = useState(false);
   const [dragActive, setDragActive] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -213,6 +177,9 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
     "Your page design has unsaved changes. Stay to save it, or discard your changes and leave.",
   );
   const liveTemplate = effectivePublicTheme(instructor).pageTemplate;
+  // Starter can publish a template switch between Standard and Pulse.
+  const starterCanPublish =
+    isStarter && STARTER_TEMPLATES.includes(pageTemplate) && pageTemplate !== liveTemplate;
 
   async function handleBackgroundFile(file: File, target: "background" | "cover" = "background") {
     if (isStarter) {
@@ -240,6 +207,22 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
   }
 
   async function handleSave() {
+    if (starterCanPublish) {
+      setSaving(true);
+      try {
+        const result = await updateStarterTemplate(pageTemplate);
+        if (result.ok) {
+          setSavedDesign(JSON.stringify(designSettings));
+          toast.success("Template updated. It’s live on your page.");
+          router.refresh();
+        } else toast.error(result.error);
+      } catch {
+        toast.error("Could not save your template. Please try again.");
+      } finally {
+        setSaving(false);
+      }
+      return;
+    }
     if (isStarter) {
       setUpgradeOpen(true);
       return;
@@ -376,44 +359,52 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
                 ))}
               </div>
             </section>
-            <section className="surface space-y-4 p-6">
-              <div className="flex items-center justify-between">
-                <h3 className="text-lg">Find your voice</h3>
-                <ProBadge />
-              </div>
-              <div className="space-y-2">
-                {PUBLIC_FONT_OPTIONS.map((font) => (
-                  <button
-                    type="button"
-                    key={font.value}
-                    aria-pressed={pageFont === font.value}
-                    onClick={() => setPageFont(font.value)}
-                    className={cn(
-                      "flex w-full items-center justify-between rounded-lg border p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay",
-                      pageFont === font.value ? "border-clay bg-clay/5" : "border-border",
-                    )}
-                  >
-                    <span>
-                      <span className="block text-2xl" style={{ fontFamily: font.heading }}>
-                        {font.label}
+            {!isFitness ? (
+              <section className="surface space-y-4 p-6">
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg">Find your voice</h3>
+                  <ProBadge />
+                </div>
+                <div className="space-y-2">
+                  {PUBLIC_FONT_OPTIONS.map((font) => (
+                    <button
+                      type="button"
+                      key={font.value}
+                      aria-pressed={pageFont === font.value}
+                      onClick={() => setPageFont(font.value)}
+                      className={cn(
+                        "flex w-full items-center justify-between rounded-lg border p-4 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay",
+                        pageFont === font.value ? "border-clay bg-clay/5" : "border-border",
+                      )}
+                    >
+                      <span>
+                        <span className="block text-2xl" style={{ fontFamily: font.heading }}>
+                          {font.label}
+                        </span>
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {font.description}
+                        </span>
                       </span>
-                      <span className="mt-1 block text-xs text-muted-foreground">
-                        {font.description}
-                      </span>
-                    </span>
-                    {pageFont === font.value ? <Check className="size-4 text-clay" /> : null}
-                  </button>
-                ))}
-              </div>
-            </section>
-            {pageTemplate === "SAGE" ? (
+                      {pageFont === font.value ? <Check className="size-4 text-clay" /> : null}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
+            {pageTemplate === "SAGE" || pageTemplate === "PEAK" ? (
               <section className="surface space-y-4 p-6">
                 <h3 className="text-lg">Set the scene</h3>
-                <img
-                  src={coverImageUrl || SAGE_COVER}
-                  alt="Your Sage cover banner"
-                  className="aspect-[3/1] w-full rounded-lg object-cover"
-                />
+                {coverImageUrl || pageTemplate === "SAGE" ? (
+                  <img
+                    src={coverImageUrl || SAGE_COVER}
+                    alt="Your cover banner"
+                    className="aspect-[3/1] w-full rounded-lg object-cover"
+                  />
+                ) : (
+                  <div className="grid aspect-[3/1] w-full place-items-center rounded-lg bg-[#0d0d10] text-xs text-white/60">
+                    Add a training photo for the top of your page
+                  </div>
+                )}
                 <input
                   ref={coverInputRef}
                   type="file"
@@ -456,244 +447,217 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
               />
             </section>
 
-            <section className="surface space-y-4 p-6">
-              <div className="flex items-center justify-between gap-4">
-                <h2 className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  The backdrop
-                </h2>
-                <div className="flex rounded-lg border border-border p-0.5">
-                  {BACKGROUND_TYPE_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setBackgroundType(opt.value)}
-                      aria-pressed={backgroundType === opt.value}
-                      className={cn(
-                        "rounded-md px-3 py-1 text-xs font-medium transition-colors",
-                        backgroundType === opt.value
-                          ? "bg-clay text-clay-foreground"
-                          : "text-muted-foreground hover:bg-accent",
-                      )}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
+            {!isFitness ? (
+              <section className="surface space-y-4 p-6">
+                <div className="flex items-center justify-between gap-4">
+                  <h2 className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                    The backdrop
+                  </h2>
+                  <div className="flex rounded-lg border border-border p-0.5">
+                    {BACKGROUND_TYPE_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setBackgroundType(opt.value)}
+                        aria-pressed={backgroundType === opt.value}
+                        className={cn(
+                          "rounded-md px-3 py-1 text-xs font-medium transition-colors",
+                          backgroundType === opt.value
+                            ? "bg-clay text-clay-foreground"
+                            : "text-muted-foreground hover:bg-accent",
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              {pageTemplate === "SAGE" ? (
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    Applies behind your profile and cards. Your cover banner stays separate.
-                  </p>
-                  <Button
-                    variant="quiet"
-                    size="sm"
-                    onClick={() => {
-                      setBackgroundType("IMAGE");
-                      setBackgroundImageUrl(null);
+                {pageTemplate === "SAGE" ? (
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <p className="text-xs text-muted-foreground">
+                      Applies behind your profile and cards. Your cover banner stays separate.
+                    </p>
+                    <Button
+                      variant="quiet"
+                      size="sm"
+                      onClick={() => {
+                        setBackgroundType("IMAGE");
+                        setBackgroundImageUrl(null);
+                      }}
+                    >
+                      Use Sage background
+                    </Button>
+                  </div>
+                ) : null}
+                {backgroundType === "IMAGE" && (
+                  <div
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => fileInputRef.current?.click()}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
                     }}
-                  >
-                    Use Sage background
-                  </Button>
-                </div>
-              ) : null}
-              {backgroundType === "IMAGE" && (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => fileInputRef.current?.click()}
-                  onKeyDown={(e) => {
-                    if (e.key === "Enter" || e.key === " ") fileInputRef.current?.click();
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDragActive(true);
-                  }}
-                  onDragLeave={() => setDragActive(false)}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    setDragActive(false);
-                    const file = e.dataTransfer.files?.[0];
-                    if (file) void handleBackgroundFile(file);
-                  }}
-                  className={cn(
-                    "relative flex h-28 cursor-pointer items-center gap-4 overflow-hidden rounded-lg border border-dashed border-border text-sm text-muted-foreground transition-colors hover:bg-primary/10",
-                    dragActive && "border-clay bg-clay/5",
-                    backgroundImageUrl ? "justify-start p-3" : "justify-center",
-                  )}
-                >
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      e.target.value = "";
+                    onDragOver={(e) => {
+                      e.preventDefault();
+                      setDragActive(true);
+                    }}
+                    onDragLeave={() => setDragActive(false)}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      setDragActive(false);
+                      const file = e.dataTransfer.files?.[0];
                       if (file) void handleBackgroundFile(file);
                     }}
-                  />
-                  {uploading ? (
-                    <Loader2 className="size-5 animate-spin" />
-                  ) : backgroundImageUrl ? (
-                    <>
-                      <img
-                        src={backgroundImageUrl}
-                        alt=""
-                        className="h-20 w-20 shrink-0 rounded-lg object-cover"
-                      />
-                      <span>Drop an image or click to replace</span>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label="Remove background image"
-                        className="absolute right-2 top-2"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setBackgroundImageUrl(null);
-                        }}
-                      >
-                        <X className="size-4" />
-                      </Button>
-                    </>
-                  ) : (
-                    <span className="flex items-center gap-2">
-                      <ImagePlus className="size-4" />
-                      Drop an image or click to upload
-                    </span>
-                  )}
-                </div>
-              )}
-
-              {backgroundType === "COLOR" && (
-                <ColorSwatchPicker
-                  value={backgroundColor}
-                  onChange={setBackgroundColor}
-                  presets={THEME_PRESETS}
-                />
-              )}
-
-              {backgroundType === "GRADIENT" && (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap gap-3">
-                    {GRADIENT_PRESETS.map((preset) => (
-                      <button
-                        key={preset.label}
-                        type="button"
-                        aria-label={preset.label}
-                        onClick={() => {
-                          setBackgroundGradientFrom(preset.from);
-                          setBackgroundGradientTo(preset.to);
-                        }}
-                        className={cn(
-                          "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-105",
-                          backgroundGradientFrom.toLowerCase() === preset.from.toLowerCase() &&
-                            backgroundGradientTo.toLowerCase() === preset.to.toLowerCase()
-                            ? "border-foreground"
-                            : "border-transparent",
-                        )}
-                        style={{
-                          backgroundImage: `linear-gradient(135deg, ${preset.from}, ${preset.to})`,
-                        }}
-                      />
-                    ))}
-                    <div
-                      className="h-10 w-16 shrink-0 rounded-lg"
-                      style={{
-                        backgroundImage: `linear-gradient(135deg, ${backgroundGradientFrom}, ${backgroundGradientTo})`,
+                    className={cn(
+                      "relative flex h-28 cursor-pointer items-center gap-4 overflow-hidden rounded-lg border border-dashed border-border text-sm text-muted-foreground transition-colors hover:bg-primary/10",
+                      dragActive && "border-clay bg-clay/5",
+                      backgroundImageUrl ? "justify-start p-3" : "justify-center",
+                    )}
+                  >
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => {
+                        const file = e.target.files?.[0];
+                        e.target.value = "";
+                        if (file) void handleBackgroundFile(file);
                       }}
                     />
-                  </div>
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="gradient-from" className="text-xs text-muted-foreground">
-                        From
-                      </Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          id="gradient-from"
-                          type="color"
-                          value={backgroundGradientFrom}
-                          onChange={(e) => setBackgroundGradientFrom(e.target.value)}
-                          className="size-8 cursor-pointer rounded border border-border"
+                    {uploading ? (
+                      <Loader2 className="size-5 animate-spin" />
+                    ) : backgroundImageUrl ? (
+                      <>
+                        <img
+                          src={backgroundImageUrl}
+                          alt=""
+                          className="h-20 w-20 shrink-0 rounded-lg object-cover"
                         />
-                        <span className="text-sm text-muted-foreground">
-                          {backgroundGradientFrom}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="gradient-to" className="text-xs text-muted-foreground">
-                        To
-                      </Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          id="gradient-to"
-                          type="color"
-                          value={backgroundGradientTo}
-                          onChange={(e) => setBackgroundGradientTo(e.target.value)}
-                          className="size-8 cursor-pointer rounded border border-border"
-                        />
-                        <span className="text-sm text-muted-foreground">
-                          {backgroundGradientTo}
-                        </span>
-                      </div>
-                    </div>
+                        <span>Drop an image or click to replace</span>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label="Remove background image"
+                          className="absolute right-2 top-2"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setBackgroundImageUrl(null);
+                          }}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </>
+                    ) : (
+                      <span className="flex items-center gap-2">
+                        <ImagePlus className="size-4" />
+                        Drop an image or click to upload
+                      </span>
+                    )}
                   </div>
-                </div>
-              )}
-            </section>
+                )}
 
-            {pageTemplate === "STANDARD" ? (
-              <section className="surface space-y-4 p-6">
-                <h2 className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
-                  How your classes appear
-                </h2>
-                <div className="grid gap-3 sm:grid-cols-3">
-                  {LAYOUT_OPTIONS.map((opt) => (
-                    <button
-                      key={opt.value}
-                      type="button"
-                      onClick={() => setPageLayout(opt.value)}
-                      aria-pressed={pageLayout === opt.value}
-                      className={cn(
-                        "rounded-xl border p-4 text-left transition-colors",
-                        pageLayout === opt.value
-                          ? "border-clay bg-clay/5"
-                          : "border-border hover:bg-accent",
-                      )}
-                    >
-                      <div className="h-14 rounded-md bg-sand/60 p-2">
-                        <LayoutIcon layout={opt.value} />
+                {backgroundType === "COLOR" && (
+                  <ColorSwatchPicker
+                    value={backgroundColor}
+                    onChange={setBackgroundColor}
+                    presets={THEME_PRESETS}
+                  />
+                )}
+
+                {backgroundType === "GRADIENT" && (
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap gap-3">
+                      {GRADIENT_PRESETS.map((preset) => (
+                        <button
+                          key={preset.label}
+                          type="button"
+                          aria-label={preset.label}
+                          onClick={() => {
+                            setBackgroundGradientFrom(preset.from);
+                            setBackgroundGradientTo(preset.to);
+                          }}
+                          className={cn(
+                            "grid size-10 place-items-center rounded-full border-2 transition-transform hover:scale-105",
+                            backgroundGradientFrom.toLowerCase() === preset.from.toLowerCase() &&
+                              backgroundGradientTo.toLowerCase() === preset.to.toLowerCase()
+                              ? "border-foreground"
+                              : "border-transparent",
+                          )}
+                          style={{
+                            backgroundImage: `linear-gradient(135deg, ${preset.from}, ${preset.to})`,
+                          }}
+                        />
+                      ))}
+                      <div
+                        className="h-10 w-16 shrink-0 rounded-lg"
+                        style={{
+                          backgroundImage: `linear-gradient(135deg, ${backgroundGradientFrom}, ${backgroundGradientTo})`,
+                        }}
+                      />
+                    </div>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="gradient-from" className="text-xs text-muted-foreground">
+                          From
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            id="gradient-from"
+                            type="color"
+                            value={backgroundGradientFrom}
+                            onChange={(e) => setBackgroundGradientFrom(e.target.value)}
+                            className="size-8 cursor-pointer rounded border border-border"
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            {backgroundGradientFrom}
+                          </span>
+                        </div>
                       </div>
-                      <p className="mt-3 flex items-center gap-1.5 text-sm font-medium">
-                        {opt.label}
-                        {pageLayout === opt.value && <Check className="size-3.5 text-clay" />}
-                      </p>
-                      <p className="mt-1 text-xs text-muted-foreground">{opt.body}</p>
-                    </button>
-                  ))}
-                </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="gradient-to" className="text-xs text-muted-foreground">
+                          To
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <input
+                            id="gradient-to"
+                            type="color"
+                            value={backgroundGradientTo}
+                            onChange={(e) => setBackgroundGradientTo(e.target.value)}
+                            className="size-8 cursor-pointer rounded border border-border"
+                          />
+                          <span className="text-sm text-muted-foreground">
+                            {backgroundGradientTo}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </section>
             ) : null}
 
             <div className={styles["saveBar"]}>
               <div>
                 <strong>
-                  {isStarter
-                    ? "Explore your next chapter"
-                    : hasChanges
-                      ? "Your next look is taking shape"
-                      : "Your design is up to date"}
+                  {starterCanPublish
+                    ? "Included with Starter"
+                    : isStarter
+                      ? "Explore your next chapter"
+                      : hasChanges
+                        ? "Your next look is taking shape"
+                        : "Your design is up to date"}
                 </strong>
                 <p>
-                  {isStarter
-                    ? "Try the styles here. Upgrade to publish your design."
-                    : hasChanges
-                      ? "Preview changes first. Save when it feels right."
-                      : "Changes only go live when you save."}
+                  {starterCanPublish
+                    ? "Switch templates any time. Colours and backgrounds come with Pro."
+                    : isStarter
+                      ? "Try the styles here. Upgrade to publish your design."
+                      : hasChanges
+                        ? "Preview changes first. Save when it feels right."
+                        : "Changes only go live when you save."}
                 </p>
               </div>
               <Button
@@ -706,6 +670,8 @@ export function DesignClient({ embedded = false }: { embedded?: boolean }) {
                   <>
                     <Loader2 className="size-4 animate-spin" /> Saving…
                   </>
+                ) : starterCanPublish ? (
+                  "Use Standard on my page"
                 ) : isStarter ? (
                   "Unlock my design with Pro"
                 ) : (

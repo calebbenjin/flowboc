@@ -40,7 +40,7 @@
 }
 .progress {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   margin-bottom: 38px;
   gap: 6px;
 }
@@ -174,25 +174,83 @@
   color: #7b7188;
   margin-top: 9px;
 }
-.welcomePhoto {
-  position: relative;
-  margin-top: 30px;
-  overflow: hidden;
-  border-radius: 80px 80px 15px 15px;
+.note svg,
+.slugError svg {
+  display: inline;
+  vertical-align: -2px;
 }
-.welcomePhoto img {
-  width: 100%;
-  height: 200px;
-  object-fit: cover;
+/* Small inline actions: "+ Add your styles", "Edit", "Back". */
+.textButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 12px;
+  padding: 0;
+  background: none;
+  font-size: 12px;
+  font-weight: 500;
+  color: #6355ff;
 }
-.welcomePhoto > span {
-  position: absolute;
-  bottom: 16px;
-  left: 20px;
-  font-family: var(--font-fraunces), Georgia, serif;
-  font-size: 20px;
-  color: #fffdf7;
-  text-shadow: 0 1px 10px #30293e;
+.textButton:hover {
+  text-decoration: underline;
+}
+/* The page link, shown as text until the instructor chooses to edit it. */
+.slugLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-top: 8px;
+  padding: 12px 14px;
+  border: 1px solid #e0d9e9;
+  border-radius: 12px;
+  background: #fbf9fe;
+}
+.slugLine .textButton {
+  margin-top: 0;
+}
+.slugValue {
+  min-width: 0;
+  font-size: 14px;
+  color: #7b7188;
+  overflow-wrap: anywhere;
+}
+.slugValue strong {
+  font-weight: 600;
+  color: #30293e;
+}
+.slugEdit {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.slugEdit > span {
+  flex-shrink: 0;
+  font-size: 13px;
+  color: #7b7188;
+}
+.slugEdit > input {
+  min-width: 0;
+}
+.slugError {
+  font-size: 11px;
+  line-height: 1.7;
+  color: #963e32;
+  margin-top: 9px;
+}
+.readyRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 25px;
+}
+.readyRow .readyLink {
+  flex: 1;
+  min-width: 0;
+  margin-top: 0;
 }
 .aside {
   position: sticky;
@@ -247,70 +305,8 @@
   max-width: 260px;
   font-size: 11px;
 }
-.linkPrefix {
-  display: block;
-  font-size: 12px;
-  color: #7b7188;
-  margin-top: 10px;
-  overflow-wrap: anywhere;
-}
-.mobilePreview,
-.mobileMoodPreview {
+.mobilePreview {
   display: none;
-}
-.gentlePanel {
-  padding: 22px;
-  border: 1px solid #e0d9e9;
-  border-radius: 16px;
-  background: #f4f0fa;
-}
-.gentlePanel h2 {
-  font-family: var(--font-fraunces), Georgia, serif;
-  font-size: 24px;
-  margin-top: 12px;
-}
-.gentlePanel p {
-  font-size: 13px;
-  color: #746584;
-  line-height: 1.8;
-  margin-top: 10px;
-}
-.gentlePanel a {
-  display: inline-flex;
-  gap: 6px;
-  align-items: center;
-  font-size: 12px;
-  text-decoration: underline;
-  margin-top: 14px;
-}
-.moods {
-  display: grid;
-  gap: 10px;
-  margin-top: 15px;
-}
-.moods button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 64px;
-  border: 1px solid transparent;
-  padding: 12px 15px;
-  border-radius: 12px;
-  font-size: 13px;
-  color: #30293e;
-}
-.moods button[aria-pressed="true"] {
-  border-color: #6355ff;
-  outline: 2px solid #fffefa;
-  outline-offset: -4px;
-}
-.moods button > span {
-  display: grid;
-  place-items: center;
-  width: 29px;
-  height: 29px;
-  border-radius: 50%;
-  color: white;
 }
 .error {
   padding: 13px 15px;
@@ -423,13 +419,6 @@
     display: flex;
     justify-content: center;
   }
-  .mobileMoodPreview {
-    display: flex;
-    justify-content: center;
-    padding: 20px 0;
-    background: #f0ecfa;
-    border-radius: 24px;
-  }
   .actions {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
@@ -447,86 +436,7 @@
   align-items: center;
   gap: 12px;
 }
-.previewToggle {
-  display: flex;
-  width: 100%;
-  max-width: 260px;
-  gap: 4px;
-  padding: 4px;
-  background: #e6dff3;
-  border-radius: 12px;
-}
-.previewToggle button {
-  flex: 1;
-  min-height: 44px;
-  padding: 8px 6px;
-  border-radius: 9px;
-  font-size: 11px;
-  color: #756b83;
-}
-.previewToggle button[aria-pressed="true"] {
-  background: #fffefa;
-  color: #5042e5;
-  box-shadow: 0 2px 5px #6355ff12;
-}
-.previewLabel {
-  font-size: 11px;
-  font-weight: 600;
-  color: #6355ff;
-}
-.previewDisclosure {
-  max-width: 260px;
-  text-align: center;
-  font-size: 11px;
-  line-height: 1.8;
-  color: #756b83;
-}
-.upgradeButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 10px 16px;
-  margin-top: 16px;
-  background: #6355ff;
-  color: white;
-  font-size: 13px;
-  border-radius: 10px;
-}
-.upgradeButton:hover {
-  background: #5042e5;
-}
 
-.previewMoods {
-  width: 100%;
-  max-width: 260px;
-  margin-top: 4px;
-}
-.previewMoods legend {
-  width: 100%;
-  text-align: center;
-  font-size: 11px;
-  font-weight: 500;
-  color: #756b83;
-}
-.previewMoods .moods {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 10px;
-}
-.previewMoods .moods button {
-  flex-direction: column;
-  justify-content: center;
-  gap: 8px;
-  min-height: 80px;
-  padding: 9px 4px;
-  font-size: 10px;
-  text-align: center;
-}
-.previewMoods .note {
-  text-align: center;
-  font-size: 10px;
-}
 .emptyClasses {
   display: flex;
   flex-direction: column;

@@ -97,6 +97,7 @@ export async function getDashboardStats(
     classRevenue,
     videoCallRevenue,
     ebookRevenue,
+    passRevenue,
     upcomingClasses,
     totalClassBookings,
     totalVideoCallBookings,
@@ -122,6 +123,15 @@ export async function getDashboardStats(
       _sum: { amount: true },
     }),
     prisma.ebookPurchase.aggregate({
+      where: {
+        instructorId,
+        currency,
+        paymentStatus: "PAID",
+        createdAt: { gte: startOfMonth },
+      },
+      _sum: { amount: true },
+    }),
+    prisma.pass.aggregate({
       where: {
         instructorId,
         currency,
@@ -156,7 +166,8 @@ export async function getDashboardStats(
     revenueThisMonth:
       (classRevenue._sum.amount ?? 0) +
       (videoCallRevenue._sum.amount ?? 0) +
-      (ebookRevenue._sum.amount ?? 0),
+      (ebookRevenue._sum.amount ?? 0) +
+      (passRevenue._sum.amount ?? 0),
     upcomingClasses,
     totalBookings: totalClassBookings + totalVideoCallBookings,
     totalStudents: uniqueStudentEmails.size,

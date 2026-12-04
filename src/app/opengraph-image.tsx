@@ -4,7 +4,7 @@ import { ImageResponse } from "next/og";
 import { siteHost } from "@/lib/site";
 import { loadFrauncesFont } from "@/lib/og-font";
 
-export const alt = "Flowboc — Simple booking for yoga instructors";
+export const alt = "Flowboc — Simple booking for yoga and fitness instructors";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
@@ -14,7 +14,7 @@ const FOREST = "#1d3d2f";
 const CLAY = "#be7447";
 const MUTED = "#6b655d";
 
-const EYEBROW = "Booking software for yoga instructors";
+const EYEBROW = "Booking software for yoga & fitness instructors";
 const HEADLINE = "Create your class. Share your link. Get paid.";
 const SUBHEAD = "Classes, payments, students and reminders — all in one booking page.";
 const DOMAIN = siteHost;

@@ -13,7 +13,7 @@ export const contactEmail = "mail@flowboc.com";
 export const siteTitle = "Flowboc — Booking and payments for yoga instructors in Africa";
 
 export const siteDescription =
-  "Create your class, share your booking link, get paid in naira, cedi, shilling, rand or CFA. Booking software for independent yoga instructors in Nigeria, Ghana, Kenya, South Africa and West Africa.";
+  "Create your class, share your booking link, get paid in naira, cedi, shilling, rand or CFA. Booking software for independent yoga, pilates, barre, fitness and dance instructors in Nigeria, Ghana, Kenya, South Africa and West Africa.";
 
 export const siteKeywords = [
   "yoga booking software",
@@ -23,9 +23,16 @@ export const siteKeywords = [
   "yoga booking software Kenya",
   "yoga booking software South Africa",
   "accept payments for yoga classes",
+  "pilates booking app Nigeria",
+  "barre class booking",
+  "fitness class booking software",
+  "personal trainer booking app Nigeria",
+  "dance class booking app",
+  "class pack booking software",
   "Paystack booking page",
   "mobile money class payments",
   "independent yoga instructor tools",
+  "independent fitness instructor tools",
 ];
 
 // Where online payments and subscriptions are live — kept in step with

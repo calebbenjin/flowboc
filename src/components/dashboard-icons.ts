@@ -9,6 +9,7 @@ import {
   Gift,
   Landmark,
   CreditCard,
+  Layers,
   UserRound,
 } from "lucide-react";
 
@@ -18,6 +19,7 @@ export const dashboardIcons = {
   overview: Flower2,
   classes: PersonStanding,
   offers: HandHeart,
+  passes: Layers,
   students: HeartHandshake,
   analytics: Sprout,
   bookingPage: Leaf,

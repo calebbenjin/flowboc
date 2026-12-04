@@ -5,6 +5,8 @@ import { getBookableClass } from "@/lib/public-instructor";
 import { formatClassDate, formatClassTime } from "@/lib/format-class-time";
 import { siteUrl } from "@/lib/site";
 import { canUseProDesign } from "@/lib/public-page-theme";
+import { prisma } from "@/lib/db";
+import { canSellPasses } from "@/lib/passes";
 import { BookingFlowClient } from "./booking-flow-client";
 
 export async function generateMetadata({
@@ -45,6 +47,53 @@ export default async function BookingPage({
   if (cls.status !== "PUBLISHED" && cls.status !== "FULL") notFound();
 
   const spots = Math.max(0, cls.capacity - cls._count.bookings);
+
+  // "Use my pass" shows whenever this instructor sells passes or has sold
+  // one; the cheapest pack doubles as the "coming regularly?" suggestion.
+  const [products, soldPass, seriesClasses] = await Promise.all([
+    prisma.passProduct.findMany({
+      where: { instructorId: cls.instructorId, active: true },
+      select: { kind: true, name: true, price: true },
+      orderBy: { price: "asc" },
+    }),
+    prisma.pass.findFirst({
+      where: { instructorId: cls.instructorId, paymentStatus: "PAID" },
+      select: { id: true },
+    }),
+    // Other upcoming dates of a repeating class, so the student can switch
+    // dates here instead of on the public page's card.
+    cls.seriesId
+      ? prisma.yogaClass.findMany({
+          where: {
+            seriesId: cls.seriesId,
+            status: { in: ["PUBLISHED", "FULL"] },
+            startAt: { gte: new Date() },
+          },
+          orderBy: { startAt: "asc" },
+          select: {
+            id: true,
+            startAt: true,
+            timezone: true,
+            capacity: true,
+            _count: {
+              select: {
+                bookings: {
+                  where: { status: "CONFIRMED", paymentStatus: { in: ["PAID", "PENDING"] } },
+                },
+              },
+            },
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+  const seriesDates = seriesClasses.map((date) => ({
+    id: date.id,
+    startAt: date.startAt,
+    timezone: date.timezone,
+    spots: Math.max(0, date.capacity - date._count.bookings),
+  }));
+  const sellable = canSellPasses(instructor);
+  const suggestion = (sellable && products.find((p) => p.kind === "PACK")) || null;
   const pageUrl = `${siteUrl}/${slug}/book/${classId}`;
   const endAt = new Date(cls.startAt.getTime() + cls.durationMinutes * 60_000);
 
@@ -92,6 +141,10 @@ export default async function BookingPage({
             : "#6355ff"
         }
         currency={instructor.currency}
+        passes={{
+          offered: (sellable && products.length > 0) || soldPass !== null,
+          suggestion: suggestion ? { name: suggestion.name, price: suggestion.price } : null,
+        }}
         cls={{
           id: cls.id,
           name: cls.name,
@@ -105,8 +158,10 @@ export default async function BookingPage({
           price: cls.price,
           originalPrice: cls.originalPrice,
           cancellationPolicy: cls.cancellationPolicy,
+          recurringLabel: cls.recurringLabel,
           spots,
         }}
+        seriesDates={seriesDates.length > 1 ? seriesDates : []}
       />
     </>
   );

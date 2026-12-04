@@ -1,7 +1,23 @@
 import { accessBlockedReason } from "./trial.ts";
 
-export const PAGE_TEMPLATES = ["STANDARD", "SAGE"] as const;
+export const PAGE_TEMPLATES = ["STANDARD", "SAGE", "PULSE", "PEAK"] as const;
 export type PublicPageTemplate = (typeof PAGE_TEMPLATES)[number];
+// Templates a Starter plan can publish. PULSE and PEAK are the fitness
+// templates (see src/components/public/FitnessPage.tsx), built around class
+// packs and memberships — PULSE on Starter, PEAK on Pro — currently off.
+export const STARTER_TEMPLATES: readonly PublicPageTemplate[] = ["STANDARD"];
+export const FITNESS_TEMPLATES: readonly PublicPageTemplate[] = ["PULSE", "PEAK"];
+// Pulse and Peak are switched off for now: they can't be picked, and pages
+// saved with them show Standard (Pulse) or Sage (Peak) instead. The
+// FitnessPage component is kept so they can come back.
+export const LIVE_TEMPLATES: readonly PublicPageTemplate[] = ["STANDARD", "SAGE"];
+function liveTemplate(template: string): PublicPageTemplate {
+  if (template === "PULSE") return "STANDARD";
+  if (template === "PEAK") return "SAGE";
+  return LIVE_TEMPLATES.includes(template as PublicPageTemplate)
+    ? (template as PublicPageTemplate)
+    : "STANDARD";
+}
 export const PAGE_FONTS = ["EDITORIAL", "LITERARY", "MODERN"] as const;
 export type PublicPageFont = (typeof PAGE_FONTS)[number];
 export const SAGE_COVER = "/themes/sage/cover.png";
@@ -49,14 +65,14 @@ export function effectivePublicTheme(
 ) {
   if (!canUseProDesign(instructor))
     return {
-      pageTemplate: "STANDARD" as PublicPageTemplate,
+      pageTemplate: (STARTER_TEMPLATES.includes(liveTemplate(instructor.pageTemplate))
+        ? liveTemplate(instructor.pageTemplate)
+        : "STANDARD") as PublicPageTemplate,
       pageFont: "EDITORIAL" as PublicPageFont,
       coverImageUrl: null,
     };
   return {
-    pageTemplate: (PAGE_TEMPLATES.includes(instructor.pageTemplate as PublicPageTemplate)
-      ? instructor.pageTemplate
-      : "STANDARD") as PublicPageTemplate,
+    pageTemplate: liveTemplate(instructor.pageTemplate),
     pageFont: (PAGE_FONTS.includes(instructor.pageFont as PublicPageFont)
       ? instructor.pageFont
       : "EDITORIAL") as PublicPageFont,

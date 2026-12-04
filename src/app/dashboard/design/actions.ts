@@ -3,8 +3,9 @@
 import { revalidatePath } from "next/cache";
 import {
   canUseProDesign,
-  PAGE_TEMPLATES,
+  LIVE_TEMPLATES,
   PAGE_FONTS,
+  STARTER_TEMPLATES,
   type PublicPageTemplate,
   type PublicPageFont,
 } from "@/lib/public-page-theme";
@@ -35,7 +36,7 @@ export async function updateDesign(input: {
       ok: false,
       error: "An active Pro or Premium plan is required to publish custom themes and fonts.",
     };
-  if (!PAGE_TEMPLATES.includes(input.pageTemplate) || !PAGE_FONTS.includes(input.pageFont))
+  if (!LIVE_TEMPLATES.includes(input.pageTemplate) || !PAGE_FONTS.includes(input.pageFont))
     return { ok: false, error: "Choose a valid template and font." };
   if (
     !["CLASSIC", "COMPACT", "COVER_GRID"].includes(input.pageLayout) ||
@@ -82,6 +83,23 @@ export async function updateDesign(input: {
     },
   });
 
+  revalidatePath(`/${instructor.slug}`);
+  revalidatePath(`/${instructor.slug}/classes`);
+  revalidatePath("/dashboard/booking-page");
+  return { ok: true };
+}
+
+// Starter can't publish a custom design, only pick a Starter template
+// (just Standard while Pulse is switched off). Only the template changes;
+// colours, fonts and backgrounds stay Pro.
+export async function updateStarterTemplate(
+  pageTemplate: PublicPageTemplate,
+): Promise<ActionResult> {
+  const instructor = await requireInstructor();
+  if (!STARTER_TEMPLATES.includes(pageTemplate)) {
+    return { ok: false, error: "This template is included with Pro." };
+  }
+  await prisma.instructor.update({ where: { id: instructor.id }, data: { pageTemplate } });
   revalidatePath(`/${instructor.slug}`);
   revalidatePath(`/${instructor.slug}/classes`);
   revalidatePath("/dashboard/booking-page");

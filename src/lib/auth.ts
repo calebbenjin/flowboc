@@ -1,10 +1,17 @@
-import NextAuth from "next-auth";
+import NextAuth, { CredentialsSignin } from "next-auth";
 import { SESSION_MAX_AGE_SECONDS, sessionIdleExpired } from "@/lib/session-policy";
 import Credentials from "next-auth/providers/credentials";
 import Google from "next-auth/providers/google";
 import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/db";
 import type { Role } from "@/generated/prisma/enums";
+import { accountBlockedReason } from "@/lib/account-status";
+
+// Shown on the sign-in form (auth-client.tsx reads `code`) instead of the
+// generic "Invalid email or password".
+class AccountUnavailable extends CredentialsSignin {
+  override code = "account_unavailable";
+}
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
   session: { strategy: "jwt", maxAge: SESSION_MAX_AGE_SECONDS },
@@ -30,6 +37,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
         const passwordMatches = await bcrypt.compare(password, user.hashedPassword);
         if (!passwordMatches) return null;
+        if (accountBlockedReason(user)) throw new AccountUnavailable();
 
         return { id: user.id, email: user.email, name: user.name, role: user.role };
       },
@@ -37,6 +45,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
     Google,
   ],
   callbacks: {
+    // Google sign-in skips authorize(), so a suspended or deleted account is
+    // turned away here; /auth shows the AccessDenied message.
+    async signIn({ user, account }) {
+      if (account?.provider !== "google" || !user.email) return true;
+      const existing = await prisma.user.findUnique({
+        where: { email: user.email.trim().toLowerCase() },
+        select: { suspendedAt: true, deletedAt: true },
+      });
+      return !existing || !accountBlockedReason(existing);
+    },
     async jwt({ token, user, account }) {
       if (!user && sessionIdleExpired(token)) return null;
       // Google already verifies the email, so this skips the OTP flow

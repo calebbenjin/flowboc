@@ -5,6 +5,8 @@ import { canUseProOffers } from "@/lib/offer-access";
 import { newsletterButtonVisible } from "@/lib/newsletter/access";
 import { effectivePublicTheme } from "@/lib/public-page-theme";
 import { resolveBlockOrder } from "@/lib/public-page-blocks";
+import { prisma } from "@/lib/db";
+import { canSellPasses } from "@/lib/passes";
 
 // Both the public page and the authenticated live preview use this content.
 type UpcomingClasses = Awaited<ReturnType<typeof getUpcomingPublicClasses>>;
@@ -23,7 +25,19 @@ export async function getPublicPageContent(
     instructor.links.map((l) => l.id),
   );
 
-  const classes = prefetchedClasses ?? (await getUpcomingPublicClasses(instructor.slug));
+  const [classes, passProducts] = await Promise.all([
+    prefetchedClasses ?? getUpcomingPublicClasses(instructor.slug),
+    // Packs on every plan; memberships only while Pro is active.
+    prisma.passProduct.findMany({
+      where: {
+        instructorId: instructor.id,
+        active: true,
+        ...(canUseProOffers(instructor) ? {} : { kind: "PACK" as const }),
+      },
+      select: { id: true, kind: true, name: true, credits: true, price: true, validityDays: true },
+      orderBy: { price: "asc" },
+    }),
+  ]);
 
   return {
     instructor: {
@@ -57,6 +71,7 @@ export async function getPublicPageContent(
       ebookCoverUrl: instructor.ebookCoverUrl,
       ebookPrice: instructor.ebookPrice,
       payoutConnected: instructor.payoutStatus === "CONNECTED" && !!instructor.payoutAccountId,
+      passes: canSellPasses(instructor) ? passProducts : [],
       socials: instructor.socials.map((s) => ({
         platform: s.platform.toLowerCase(),
         handle: s.handle,

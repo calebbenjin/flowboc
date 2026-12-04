@@ -25,6 +25,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   CalendarDays,
+  Layers,
   Download,
   GripVertical,
   ImagePlus,
@@ -168,7 +169,8 @@ type Block =
   | { token: string; kind: "LINK"; link: InstructorLink }
   | { token: "VIDEO_CALL"; kind: "VIDEO_CALL"; enabled: boolean; title: string | null }
   | { token: "EBOOK"; kind: "EBOOK"; enabled: boolean; title: string | null }
-  | { token: "CLASSES"; kind: "CLASSES"; count: number };
+  | { token: "CLASSES"; kind: "CLASSES"; count: number }
+  | { token: "PASSES"; kind: "PASSES"; enabled: boolean; title: string | null };
 
 function buildBlocks(
   blockOrder: string[],
@@ -179,6 +181,7 @@ function buildBlocks(
     ebookEnabled: boolean;
     ebookTitle: string | null;
     classesCount: number;
+    passesCount: number;
   },
 ): Block[] {
   const linksById = new Map(links.map((l) => [l.id, l]));
@@ -197,6 +200,9 @@ function buildBlocks(
       }
       if (token === "CLASSES") {
         return { token, kind: "CLASSES", count: offers.classesCount };
+      }
+      if (token === "PASSES") {
+        return { token, kind: "PASSES", enabled: offers.passesCount > 0, title: null };
       }
       const linkId = linkIdFromToken(token);
       const link = linkId ? linksById.get(linkId) : undefined;
@@ -293,6 +299,7 @@ function SortableBlockRow({
       manageHref: "/dashboard/offers?offer=ebook#offer-setup",
     },
     CLASSES: { icon: CalendarDays, label: "Upcoming classes", manageHref: "/dashboard/classes" },
+    PASSES: { icon: Layers, label: "Packs & memberships", manageHref: "/dashboard/passes" },
   } as const;
   const preset = presets[block.kind];
 
@@ -333,6 +340,7 @@ export function LinksClient({
   ebookEnabled,
   ebookTitle,
   classesCount,
+  passesCount = 0,
 }: {
   embedded?: boolean;
   links: InstructorLink[];
@@ -343,10 +351,18 @@ export function LinksClient({
   ebookEnabled: boolean;
   ebookTitle: string | null;
   classesCount: number;
+  passesCount?: number;
 }) {
   const Wrapper = embedded ? Fragment : DashboardShell;
   const router = useRouter();
-  const offers = { videoCallEnabled, videoCallTitle, ebookEnabled, ebookTitle, classesCount };
+  const offers = {
+    videoCallEnabled,
+    videoCallTitle,
+    ebookEnabled,
+    ebookTitle,
+    classesCount,
+    passesCount,
+  };
   const [blocks, setBlocks] = useState(() => buildBlocks(initialBlockOrder, initialLinks, offers));
 
   // router.refresh() re-runs the server component and passes fresh props,

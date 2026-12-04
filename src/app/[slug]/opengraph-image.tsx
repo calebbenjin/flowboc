@@ -1,5 +1,6 @@
 import { ImageResponse } from "next/og";
 import { prisma } from "@/lib/db";
+import { LIVE_ACCOUNT } from "@/lib/account-status";
 import { siteHost } from "@/lib/site";
 import { loadFrauncesFont } from "@/lib/og-font";
 
@@ -39,7 +40,7 @@ async function loadPhoto(photoUrl: string | null): Promise<string | null> {
 
 export default async function OpengraphImage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params;
-  const instructor = await prisma.instructor.findUnique({ where: { slug } });
+  const instructor = await prisma.instructor.findFirst({ where: { slug, user: LIVE_ACCOUNT } });
 
   const name = instructor?.name ?? "Flowboc instructor";
   const themeColor = instructor?.themeColor || CLAY;

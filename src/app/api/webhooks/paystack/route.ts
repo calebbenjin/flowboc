@@ -6,6 +6,7 @@ import { verifyWebhookSignature } from "@/lib/paystack";
 import { finalizeVideoCallPayment } from "@/lib/video-call-booking";
 import { finalizeClassBookingPayment } from "@/lib/class-booking";
 import { finalizeEbookPurchase } from "@/lib/ebook-purchase";
+import { finalizePassPurchase } from "@/lib/passes";
 
 const posthogLogger = getPostHogLogger();
 
@@ -72,8 +73,8 @@ export async function POST(request: Request): Promise<NextResponse> {
           );
         }
 
-        // Class bookings, video call bookings, and ebook purchases all share
-        // one reference namespace (all three come from initializeTransaction),
+        // Class bookings, video call bookings, ebook purchases and passes all
+        // share one reference namespace (all come from initializeTransaction),
         // so only one of these lookups ever matches a given reference.
         if (!booking && event.data.reference) {
           const videoCallBooking = await prisma.videoCallBooking.findUnique({
@@ -97,6 +98,19 @@ export async function POST(request: Request): Promise<NextResponse> {
                 paystackFee: event.data.fees != null ? event.data.fees / 100 : null,
               });
               paymentUpdated = result !== null;
+            }
+            // Class packs and memberships (src/lib/passes.ts).
+            if (!ebookPurchase) {
+              const pass = await prisma.pass.findUnique({
+                where: { paystackReference: event.data.reference },
+              });
+              if (pass && pass.paymentStatus !== "PAID") {
+                await finalizePassPurchase({
+                  passId: pass.id,
+                  paystackFee: event.data.fees != null ? event.data.fees / 100 : null,
+                });
+                paymentUpdated = true;
+              }
             }
           }
         }

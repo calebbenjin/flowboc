@@ -16,6 +16,7 @@ import {
   Gift,
   Hourglass,
   Images,
+  Layers,
   LayoutTemplate,
   Link2,
   ListOrdered,
@@ -197,6 +198,17 @@ const categories: Category[] = [
         icon: CalendarClock,
         name: "Waitlist",
         body: "When a class is full, students join a waitlist and hear when a spot opens.",
+      },
+      {
+        icon: Layers,
+        name: "Class packs",
+        body: "Sell 5 or 10 classes up front. Students book with their email and Flowboc counts what’s left.",
+      },
+      {
+        icon: Repeat,
+        name: "Memberships",
+        body: "A monthly price for regulars, with a renewal link emailed before each month ends.",
+        pro: true,
       },
       {
         icon: ClipboardCheck,

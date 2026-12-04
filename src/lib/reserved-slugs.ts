@@ -3,11 +3,14 @@
 export const RESERVED_SLUGS = new Set([
   "home", // landing page segment (served at "/" via rewrite)
   "about",
+  "account-unavailable",
+  "admin",
   "api",
   "auth",
   "contact",
   "dashboard",
   "features",
+  "for", // /for/[discipline] landing pages
   "guides",
   "onboarding",
   "pricing",

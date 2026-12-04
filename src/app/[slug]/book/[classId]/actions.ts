@@ -2,6 +2,7 @@
 
 import { recordCheckoutNewsletterConsent } from "@/lib/newsletter/subscribe";
 import { prisma } from "@/lib/db";
+import { LIVE_ACCOUNT } from "@/lib/account-status";
 import { recordFirstPaidBookingMilestone } from "@/lib/admin-activity";
 import {
   sendBookingConfirmationEmail,
@@ -13,8 +14,11 @@ import { accessBlockedReason } from "@/lib/trial";
 import { payoutProviderForCurrency } from "@/lib/payout";
 import { initializeTransaction, verifyTransaction, PaystackError } from "@/lib/paystack";
 import { siteUrl } from "@/lib/site";
+import { checkStudentCode, passBalanceLabel, pickPass, usablePasses } from "@/lib/passes";
 
-type ActionResult = { ok: true; bookingId: string; isFree: boolean } | { ok: false; error: string };
+type ActionResult =
+  | { ok: true; bookingId: string; isFree: boolean; passLabel?: string }
+  | { ok: false; error: string };
 
 class BookingError extends Error {}
 
@@ -29,6 +33,9 @@ export async function createBookingIntent(input: {
   newsletterOptIn?: boolean;
   emergencyContact?: string;
   notes?: string;
+  // The emailed code from requestPassCode — books with the student's class
+  // pack or membership instead of a payment.
+  passCode?: string;
 }): Promise<ActionResult> {
   const name = input.studentName.trim();
   const email = input.studentEmail.trim().toLowerCase();
@@ -36,6 +43,22 @@ export async function createBookingIntent(input: {
 
   if (!name || !email || !phone) {
     return { ok: false, error: "Please fill in your name, email and phone number." };
+  }
+
+  const live = await prisma.yogaClass.findFirst({
+    where: { id: input.classId, instructor: { user: LIVE_ACCOUNT } },
+    select: { id: true },
+  });
+  if (!live) return { ok: false, error: "This class is no longer available." };
+
+  if (input.passCode !== undefined) {
+    const owner = await prisma.yogaClass.findUnique({
+      where: { id: input.classId },
+      select: { instructorId: true },
+    });
+    if (!owner || !(await checkStudentCode(owner.instructorId, email, input.passCode))) {
+      return { ok: false, error: "That code didn't work. Check it, or ask for a new one." };
+    }
   }
 
   try {
@@ -96,10 +119,24 @@ export async function createBookingIntent(input: {
         throw new BookingError("You've already booked this class with this email.");
       }
 
+      // A pass pays for the class, so it books like a free one. The
+      // second lock stops two bookings at once spending the same last
+      // credit on different classes.
+      let pass: ReturnType<typeof pickPass>;
+      if (input.passCode !== undefined) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`pass:${cls.instructorId}:${email}`}))`;
+        pass = pickPass(await usablePasses(tx, cls.instructorId, email));
+        if (!pass) {
+          throw new BookingError(
+            "We couldn't find a class pack or membership with classes left for this email.",
+          );
+        }
+      }
+
       // Nothing to charge for a free class — skip straight to PAID so the
       // client never shows a payment step, and no reservation hold is
       // needed since there's no payment step to abandon.
-      const isFree = cls.price === 0;
+      const isFree = cls.price === 0 || pass !== undefined;
 
       const booking = await tx.booking.create({
         data: {
@@ -112,9 +149,10 @@ export async function createBookingIntent(input: {
           notes: input.notes?.trim() || null,
           status: "CONFIRMED",
           paymentStatus: isFree ? "PAID" : "PENDING",
-          amount: cls.price,
+          amount: pass ? 0 : cls.price,
           currency: cls.instructor.currency,
           source: "ONLINE",
+          passId: pass?.id ?? null,
           reservationExpiresAt: isFree ? null : new Date(Date.now() + RESERVATION_HOLD_MS),
         },
       });
@@ -132,10 +170,13 @@ export async function createBookingIntent(input: {
         await tx.yogaClass.update({ where: { id: cls.id }, data: { status: "FULL" } });
       }
 
-      return { bookingId: booking.id, cls, justFilled, isFree };
+      const passLabel = pass
+        ? passBalanceLabel({ left: pass.left === null ? null : pass.left - 1 })
+        : undefined;
+      return { bookingId: booking.id, cls, justFilled, isFree, passLabel };
     });
 
-    const { bookingId, cls, justFilled, isFree } = result;
+    const { bookingId, cls, justFilled, isFree, passLabel } = result;
 
     // Free classes are already PAID at this point — confirm immediately.
     // Paid classes are only CONFIRMED-but-PENDING here: sending the
@@ -186,7 +227,7 @@ export async function createBookingIntent(input: {
       }).catch((err: unknown) => console.error("Failed to send capacity-reached notice:", err));
     }
 
-    return { ok: true, bookingId, isFree };
+    return { ok: true, bookingId, isFree, ...(passLabel ? { passLabel } : {}) };
   } catch (err) {
     if (err instanceof BookingError) return { ok: false, error: err.message };
     throw err;
