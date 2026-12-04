@@ -64,7 +64,14 @@ export function TransactionBrowser({
               <option value="">All types</option>
               {TRANSACTION_TYPES.map((type) => (
                 <option key={type} value={type}>
-                  {type === "SESSION" ? "1:1 session" : type === "CLASS" ? "Class" : "Ebook"}
+                  {
+                    {
+                      CLASS: "Class",
+                      SESSION: "1:1 session",
+                      EBOOK: "Ebook",
+                      PASS: "Pack / membership",
+                    }[type]
+                  }
                 </option>
               ))}
             </select>

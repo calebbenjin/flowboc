@@ -2,7 +2,12 @@ import { money } from "@/lib/demo";
 import type { TransactionRow } from "@/lib/transactions/queries";
 import { StatusPill, paymentTone } from "@/components/StatusPill";
 import { TransactionList } from "@/components/TransactionList";
-const typeLabels = { CLASS: "Class", SESSION: "1:1 session", EBOOK: "Ebook" };
+const typeLabels = {
+  CLASS: "Class",
+  SESSION: "1:1 session",
+  EBOOK: "Ebook",
+  PASS: "Pack / membership",
+};
 export function TransactionTable({
   rows,
   admin = false,

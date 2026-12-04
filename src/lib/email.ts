@@ -431,3 +431,126 @@ export async function sendClassReminderEmail(
     bodyHtml: `<p>Hi ${input.studentName},</p><p>Just a reminder — you're booked for <strong>${input.className}</strong> on ${when}${input.location ? ` at ${input.location}` : ""}.</p>`,
   });
 }
+
+// ---- Class packs and memberships (see src/lib/passes.ts) ----
+
+function passDate(date: Date, timezone: string): string {
+  return formatClassDate({ startAt: date, timezone }, "long");
+}
+
+function passIncludes(input: { kind: "PACK" | "MEMBERSHIP"; credits: number | null }): string {
+  if (input.credits === null) return "unlimited classes";
+  const classes = `${input.credits} ${input.credits === 1 ? "class" : "classes"}`;
+  return input.kind === "MEMBERSHIP" ? `${classes} a month` : classes;
+}
+
+export async function sendPassPurchaseEmail(input: {
+  to: string;
+  studentName: string;
+  instructorName: string;
+  passName: string;
+  kind: "PACK" | "MEMBERSHIP";
+  credits: number | null;
+  startsAt: Date;
+  expiresAt: Date;
+  timezone: string;
+  amount: number;
+  currency: CurrencyCode;
+  bookUrl: string;
+  passesUrl: string;
+}) {
+  const name = escapeEmailText(input.studentName);
+  const passName = escapeEmailText(input.passName);
+  const instructor = escapeEmailText(input.instructorName);
+  const includes = passIncludes(input);
+  const until = passDate(input.expiresAt, input.timezone);
+  const starts =
+    input.startsAt.getTime() > Date.now() + 60_000
+      ? ` It starts on ${passDate(input.startsAt, input.timezone)}, when your current one ends.`
+      : "";
+
+  await sendBrandedEmail({
+    to: input.to,
+    subject: `Your ${input.passName} is ready`,
+    heading: "You’re all set.",
+    preheader: `${includes}, until ${until}.`,
+    text: `Hi ${input.studentName},\n\nThanks for buying ${input.passName} from ${input.instructorName} (${money(input.amount, input.currency)}). It includes ${includes} until ${until}.${starts}\n\nTo use it, book any class with this email address and choose "Use my pass": ${input.bookUrl}\n\nSee what's left on your pass: ${input.passesUrl}`,
+    bodyHtml: `<p>Hi ${name},</p><p>Thanks for buying <strong>${passName}</strong> from ${instructor} (${money(input.amount, input.currency)}). It includes <strong>${includes}</strong> until ${until}.${starts}</p><p>To use it, book any class with this email address and choose <strong>Use my pass</strong>.</p>${emailButton("Book a class", input.bookUrl)}<p style="font-size:13px;line-height:21px;color:#70677c;">See what’s left on your pass any time: <a href="${input.passesUrl}" style="color:#6355ff;">${input.passesUrl}</a></p>`,
+  });
+}
+
+export async function sendInstructorNewPassSaleEmail(input: {
+  to: string;
+  studentName: string;
+  studentEmail: string;
+  passName: string;
+  amount: number;
+  currency: CurrencyCode;
+}) {
+  const name = escapeEmailText(input.studentName);
+  await sendBrandedEmail({
+    to: input.to,
+    subject: `New sale: ${input.passName}`,
+    heading: "Someone’s coming back.",
+    text: `${input.studentName} (${input.studentEmail}) just bought ${input.passName} for ${money(input.amount, input.currency)}.`,
+    bodyHtml: `<p><strong>${name}</strong> (<a href="mailto:${input.studentEmail}" style="color:#2e2a24;">${escapeEmailText(input.studentEmail)}</a>) just bought <strong>${escapeEmailText(input.passName)}</strong> for ${money(input.amount, input.currency)}.</p>`,
+  });
+}
+
+export async function sendStudentCodeEmail(input: {
+  to: string;
+  code: string;
+  instructorName: string;
+}) {
+  await sendBrandedEmail({
+    to: input.to,
+    subject: `${input.code} is your code for ${input.instructorName}`,
+    heading: "Here’s your code.",
+    preheader: "It expires in 10 minutes.",
+    text: `Your code is ${input.code}. Enter it to use your pass with ${input.instructorName}. It expires in 10 minutes. If you didn't ask for it, you can ignore this email.`,
+    bodyHtml: `<p>Enter this code to use your pass with ${escapeEmailText(input.instructorName)}.</p>${emailCode(input.code)}<p style="font-size:13px;line-height:21px;color:#70677c;">It expires in 10 minutes. If you didn’t ask for it, you can ignore this email.</p>`,
+  });
+}
+
+export async function sendPassExpiringEmail(input: {
+  to: string;
+  studentName: string;
+  instructorName: string;
+  passName: string;
+  left: number;
+  expiresAt: Date;
+  timezone: string;
+  bookUrl: string;
+}) {
+  const until = passDate(input.expiresAt, input.timezone);
+  const classes = `${input.left} ${input.left === 1 ? "class" : "classes"}`;
+  await sendBrandedEmail({
+    to: input.to,
+    subject: `${classes} left on your ${input.passName}`,
+    heading: "Don’t let these go to waste.",
+    text: `Hi ${input.studentName},\n\nYou still have ${classes} on ${input.passName} with ${input.instructorName}. It expires on ${until}.\n\nBook a class: ${input.bookUrl}`,
+    bodyHtml: `<p>Hi ${escapeEmailText(input.studentName)},</p><p>You still have <strong>${classes}</strong> on ${escapeEmailText(input.passName)} with ${escapeEmailText(input.instructorName)}. It expires on ${until}.</p>${emailButton("Book a class", input.bookUrl)}`,
+  });
+}
+
+export async function sendMembershipRenewalEmail(input: {
+  to: string;
+  studentName: string;
+  instructorName: string;
+  passName: string;
+  amount: number;
+  currency: CurrencyCode;
+  expiresAt: Date;
+  timezone: string;
+  renewUrl: string;
+}) {
+  const until = passDate(input.expiresAt, input.timezone);
+  const price = money(input.amount, input.currency);
+  await sendBrandedEmail({
+    to: input.to,
+    subject: `Renew your ${input.passName}`,
+    heading: "Ready for another month?",
+    text: `Hi ${input.studentName},\n\nYour ${input.passName} with ${input.instructorName} ends on ${until}. Renew for ${price} to keep booking. The new month starts when this one ends.\n\nRenew: ${input.renewUrl}\n\nNot renewing? You don't need to do anything.`,
+    bodyHtml: `<p>Hi ${escapeEmailText(input.studentName)},</p><p>Your <strong>${escapeEmailText(input.passName)}</strong> with ${escapeEmailText(input.instructorName)} ends on ${until}. Renew for ${price} to keep booking. The new month starts when this one ends.</p>${emailButton(`Renew for ${price}`, input.renewUrl)}<p style="font-size:13px;line-height:21px;color:#70677c;">Not renewing? You don’t need to do anything.</p>`,
+  });
+}

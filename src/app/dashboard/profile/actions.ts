@@ -6,7 +6,8 @@ import { Prisma } from "@/generated/prisma/client";
 import { payoutProviderForCurrency } from "@/lib/payout";
 import { requireInstructor } from "@/lib/require-instructor";
 import { checkSlugAvailable } from "@/app/onboarding/actions";
-import type { CurrencyCode, SocialPlatform } from "@/generated/prisma/enums";
+import { DISCIPLINES } from "@/lib/disciplines";
+import type { CurrencyCode, Discipline, SocialPlatform } from "@/generated/prisma/enums";
 
 type ActionResult = { ok: true } | { ok: false; error: string };
 
@@ -19,6 +20,8 @@ export async function updateProfile(input: {
   currency: CurrencyCode;
   timezone: string;
   slug: string;
+  disciplines: Discipline[];
+  specialties: string[];
 }): Promise<ActionResult> {
   const instructor = await requireInstructor();
   try {
@@ -53,6 +56,11 @@ export async function updateProfile(input: {
         phone: input.phone?.trim() || null,
         currency: input.currency,
         timezone: input.timezone,
+        disciplines: [...new Set(input.disciplines)].filter((d) => d in DISCIPLINES),
+        specialties: [...new Set(input.specialties.map((s) => s.trim()).filter(Boolean))].slice(
+          0,
+          12,
+        ),
         payoutProvider: payoutProviderForCurrency(input.currency),
       },
     });

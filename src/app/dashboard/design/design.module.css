@@ -121,6 +121,12 @@
 .template:nth-child(2) .templateArt {
   background: #e9ecdf;
 }
+.template:nth-child(3) .templateArt {
+  background: #ececea;
+}
+.template:nth-child(4) .templateArt {
+  background: #1b1b20;
+}
 .templateCopy {
   padding: 17px 14px;
   position: relative;

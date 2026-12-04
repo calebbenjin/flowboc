@@ -7,7 +7,12 @@ import type { TransactionRow } from "@/lib/transactions/queries";
 import { StatusPill, paymentTone } from "@/components/StatusPill";
 import { MobileSheet } from "@/components/MobileSheet";
 
-const typeLabels = { CLASS: "Class", SESSION: "1:1 session", EBOOK: "Ebook" };
+const typeLabels = {
+  CLASS: "Class",
+  SESSION: "1:1 session",
+  EBOOK: "Ebook",
+  PASS: "Pack / membership",
+};
 
 // Dates match the desktop table, which shows UTC.
 const dayKey = (d: Date) => d.toISOString().slice(0, 10);

@@ -33,10 +33,14 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { currencies, socialPlatforms, timezones } from "@/lib/demo";
+import { DISCIPLINES, DISCIPLINE_ORDER, specialtiesFor } from "@/lib/disciplines";
 import styles from "./profile.module.css";
 import { siteHost } from "@/lib/site";
-import type { CurrencyCode, SocialPlatform } from "@/generated/prisma/enums";
+import type { CurrencyCode, Discipline, SocialPlatform } from "@/generated/prisma/enums";
 import { deleteAccount, updatePhoto, updateProfile, updateSocials } from "./actions";
+
+const chipClass =
+  "min-h-10 rounded-full border border-border bg-card px-4 text-sm text-muted-foreground transition-colors aria-pressed:border-[#6355ff] aria-pressed:bg-[#eeebff] aria-pressed:text-[#5042e5]";
 
 export function ProfileClient() {
   const router = useRouter();
@@ -66,6 +70,10 @@ export function ProfileClient() {
   const [photoPending, setPhotoPending] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [confirmText, setConfirmText] = useState("");
+  const [disciplines, setDisciplines] = useState<Discipline[]>(instructor.disciplines);
+  const [specialties, setSpecialties] = useState<string[]>(instructor.specialties);
+  const toggle = <T,>(list: T[], item: T) =>
+    list.includes(item) ? list.filter((value) => value !== item) : [...list, item];
 
   async function handleProfileSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -82,6 +90,8 @@ export function ProfileClient() {
         currency: String(formData.get("currency") ?? "NGN") as CurrencyCode,
         timezone: String(formData.get("timezone") ?? instructor.timezone),
         slug: String(formData.get("slug") ?? ""),
+        disciplines,
+        specialties,
       });
       if (result.ok) {
         toast.success("Profile updated");
@@ -280,6 +290,41 @@ export function ProfileClient() {
               <Input id="l" name="location" defaultValue={instructor.location ?? ""} />
             </div>
           </div>
+          <fieldset className="space-y-2">
+            <legend className="text-sm font-medium">What you teach</legend>
+            <div className="flex flex-wrap gap-2">
+              {DISCIPLINE_ORDER.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={disciplines.includes(item)}
+                  onClick={() => setDisciplines(toggle(disciplines, item))}
+                  className={chipClass}
+                >
+                  {DISCIPLINES[item].label}
+                </button>
+              ))}
+            </div>
+          </fieldset>
+          {disciplines.length > 0 || specialties.length > 0 ? (
+            <fieldset className="space-y-2">
+              <legend className="text-sm font-medium">Your style</legend>
+              <p className="text-xs text-muted-foreground">Shown as tags on your booking page.</p>
+              <div className="flex flex-wrap gap-2">
+                {[...new Set([...specialtiesFor(disciplines), ...specialties])].map((item) => (
+                  <button
+                    key={item}
+                    type="button"
+                    aria-pressed={specialties.includes(item)}
+                    onClick={() => setSpecialties(toggle(specialties, item))}
+                    className={chipClass}
+                  >
+                    {item}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+          ) : null}
           <div className="space-y-2">
             <Label htmlFor="b">Your teaching story</Label>
             <Textarea

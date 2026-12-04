@@ -7,6 +7,7 @@ import {
   Search,
   ArrowUpRight,
   CalendarDays,
+  Layers,
   Flower2,
   Sprout,
   HeartHandshake,
@@ -310,6 +311,22 @@ export function StudentsClient({ students }: { students: StudentRow[] }) {
               <SheetStat label="Attended">{selected.classesAttended}</SheetStat>
               <SheetStat label="Spent">{money(selected.totalSpent, instructor.currency)}</SheetStat>
             </dl>
+            {selected.pass ? (
+              <div className="mt-3 flex items-start gap-3 rounded-xl border border-border p-3 text-sm">
+                <Layers className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
+                <p>
+                  <strong className="font-medium">{selected.pass.name}</strong>
+                  <span className="block text-xs text-muted-foreground">
+                    {selected.pass.balance} · until{" "}
+                    {new Intl.DateTimeFormat("en-GB", {
+                      day: "numeric",
+                      month: "short",
+                      timeZone: instructor.timezone,
+                    }).format(selected.pass.expiresAt)}
+                  </span>
+                </p>
+              </div>
+            ) : null}
             <div className="mt-3 flex items-start gap-3 rounded-xl bg-[#f8f5fc] p-3 text-sm">
               <CalendarDays className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden />
               {selected.upcoming ? (

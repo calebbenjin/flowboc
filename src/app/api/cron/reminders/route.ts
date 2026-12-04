@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { sendClassReminderEmail } from "@/lib/email";
 import { isAuthorizedCronRequest } from "@/lib/cron-auth";
+import { sendPassReminders } from "@/lib/passes";
 
 // Upper bound only — the lower bound used to be "now + 23h", which meant a
 // single skipped/delayed daily run (deploy freeze, platform hiccup) could
@@ -52,5 +53,12 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, checked: bookings.length, sent });
+  // Pack-expiry and membership-renewal emails ride on the same daily job,
+  // which keeps the project within the Hobby plan's two cron jobs.
+  const passReminders = await sendPassReminders().catch((err: unknown) => {
+    console.error("Failed to send pass reminders:", err);
+    return 0;
+  });
+
+  return NextResponse.json({ ok: true, checked: bookings.length, sent, passReminders });
 }

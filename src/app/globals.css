@@ -219,12 +219,12 @@
   --sage-border: #89907b;
   --foreground: #303b2d;
   --muted-foreground: #60685b;
-  --card: #faf7ee;
+  --card: #ffffff;
   --border: #b2b6a3;
   min-height: 100dvh;
   overflow-x: clip;
   color: var(--sage-profile-ink, var(--sage-ink));
-  background: radial-gradient(ellipse at 50% 20%, #f7f5e9 0%, #e7ebdf 70%);
+  background: #ffffff;
 }
 .public-personalized {
   font-family: var(--public-body);
@@ -239,44 +239,12 @@
   left: 50%;
   transform: translateX(-50%);
 }
-.sage-profile {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  padding: 0 12px 14px;
-  margin-top: -76px;
-}
-.sage-portrait {
-  width: 120px;
-  height: 100px;
-  object-fit: cover;
-  border-radius: 12px;
-  border: 2px solid #faf7ee;
-}
 .sage-initials {
   display: grid;
   place-items: center;
-  background: #faf7ee;
+  background: #ffffff;
   font-family: var(--public-heading);
   font-size: 36px;
-}
-.sage-profile h1 {
-  margin-top: 10px;
-  font-size: clamp(28px, 4.5vw, 38px);
-  line-height: 1.05;
-  letter-spacing: -0.045em;
-  overflow-wrap: anywhere;
-}
-.sage-bio {
-  max-width: 420px;
-  margin-top: 8px;
-  font-size: 12px;
-  line-height: 1.55;
-  letter-spacing: 0.13em;
-  text-transform: uppercase;
-  text-wrap: pretty;
 }
 .sage-socials {
   display: flex;
@@ -297,14 +265,16 @@
   background: #dce1d1;
   color: #303b2d;
 }
+/* Standard pages use these cards and rows too, outside .sage-page, hence the
+   fallbacks. */
 .sage-class-card,
 .sage-offer-card,
 .sage-link-row {
-  color: var(--sage-ink);
+  color: var(--sage-ink, #303b2d);
   --muted-foreground: #60685b;
-  border: 1px solid var(--sage-border);
+  border: 1px solid var(--sage-border, #89907b);
   border-radius: 14px;
-  background: #faf7eeed;
+  background: #ffffff;
 }
 .sage-class-card {
   display: flex;
@@ -427,7 +397,7 @@
   outline-offset: 4px;
 }
 .sage-offer-card:has(.sage-text-action:not(:disabled)):hover {
-  background: #f4f1e4;
+  background: #f5f6f2;
 }
 .sage-text-action:disabled {
   text-decoration: none;
@@ -461,7 +431,7 @@
   transition: background 0.2s;
 }
 .sage-link-row:hover {
-  background: #f4f1e4;
+  background: #f5f6f2;
 }
 .sage-page :is(a, button):focus-visible {
   outline: 2px solid var(--sage-ink);
@@ -473,14 +443,83 @@
   font-size: 12px;
   letter-spacing: 0.08em;
 }
-@media (max-width: 480px) {
-  .sage-profile {
+/* Cover sheet (SageCoverSheet): a rounded panel that slides up over the
+   banner and carries the page background for everything below it. */
+.sage-sheet {
+  position: relative;
+  margin: -34px -16px 0;
+  padding: 20px 14px 8px;
+  min-height: calc(100dvh - 186px);
+  border-radius: 30px 30px 0 0;
+  box-shadow: 0 -10px 24px -14px rgb(0 0 0 / 0.35);
+  color: var(--sage-profile-ink, var(--sage-ink));
+}
+.sage-hero {
+  padding: 0 4px 22px;
+}
+.sage-hero-id {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.sage-hero-avatar {
+  width: 86px;
+  height: 86px;
+  flex-shrink: 0;
+  margin-top: -42px;
+  object-fit: cover;
+  border-radius: 9999px;
+  border: 3px solid #ffffff;
+  box-shadow: 0 10px 20px -12px rgb(0 0 0 / 0.55);
+}
+.sage-hero h1 {
+  font-size: clamp(26px, 4.5vw, 36px);
+  line-height: 1.05;
+  letter-spacing: -0.045em;
+  overflow-wrap: anywhere;
+}
+.sage-hero-disciplines {
+  margin-top: 6px;
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+}
+.sage-hero-bio {
+  max-width: 520px;
+  margin-top: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+.sage-hero .sage-socials {
+  justify-content: flex-start;
+  gap: 8px;
+  margin-top: 14px;
+}
+.sage-hero .sage-socials > * {
+  display: grid;
+  place-items: center;
+  min-width: 40px;
+  min-height: 40px;
+  border: 1px solid #b2b6a3;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #303b2d;
+}
+@media (min-width: 640px) {
+  .sage-sheet {
+    margin: -56px 0 0;
+    padding: 26px 28px 8px;
+  }
+  .sage-hero-avatar {
+    width: 112px;
+    height: 112px;
     margin-top: -64px;
   }
-  .sage-portrait {
-    width: 96px;
-    height: 116px;
-  }
+}
+@media (max-width: 480px) {
   .sage-class-card {
     gap: 12px;
     padding: 10px;
@@ -521,5 +560,95 @@
 
 .sage-page select option {
   color: #303b2d;
-  background: #faf7ee;
+  background: #ffffff;
+}
+
+/* Fitness templates (src/components/public/FitnessPage.tsx): the shared
+   offer cards and link rows are light "surface" cards; on Peak's dark page
+   they become translucent panels instead. */
+.fitness-page .surface {
+  border-radius: 1rem;
+}
+.fitness-dark-blocks .surface {
+  background: rgb(255 255 255 / 0.05);
+  border-color: rgb(255 255 255 / 0.08);
+  color: #fff;
+}
+.fitness-dark-blocks .surface:hover {
+  background: rgb(255 255 255 / 0.1);
+}
+.fitness-dark-blocks .text-muted-foreground {
+  color: rgb(255 255 255 / 0.6);
+}
+.fitness-page :is(h1, h2, h3, h4) {
+  font-family: var(--font-dm-sans), sans-serif;
+}
+
+/* Sage newsletter block (NewsletterCard in public-page-client.tsx). */
+.newsletter-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 24px;
+  background: #141416;
+  color: #fff;
+}
+.newsletter-card h2 {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 24px;
+  font-weight: 900;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  text-transform: uppercase;
+}
+.newsletter-card > p {
+  font-size: 13px;
+  color: rgb(255 255 255 / 0.7);
+}
+.newsletter-card-form {
+  display: flex;
+  gap: 8px;
+}
+.newsletter-card-form input {
+  flex: 1;
+  min-width: 0;
+  height: 46px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 12px;
+  background: rgb(255 255 255 / 0.1);
+  color: #fff;
+  font-size: 14px;
+}
+.newsletter-card-form input::placeholder {
+  color: rgb(255 255 255 / 0.5);
+}
+.newsletter-card-form input:focus-visible {
+  outline: 2px solid var(--theme, #3e4935);
+  outline-offset: 2px;
+}
+.newsletter-card-form button {
+  display: grid;
+  place-items: center;
+  min-width: 76px;
+  height: 46px;
+  padding: 0 18px;
+  border-radius: 12px;
+  background: var(--theme, #3e4935);
+  color: var(--theme-on, #fff);
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.newsletter-card-form button:disabled {
+  opacity: 0.7;
+}
+.newsletter-card-done {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 600;
 }

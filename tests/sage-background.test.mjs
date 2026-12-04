@@ -31,9 +31,8 @@ test("gradient and image settings replace the default background", () => {
   assert.equal(image["--sage-profile-ink"], "#303b2d");
 });
 
-test("cleared background settings restore the Sage default", () => {
-  assert.match(
-    sageBackgroundStyle({ backgroundType: "IMAGE", backgroundImageUrl: null }).backgroundImage,
-    /radial-gradient/,
-  );
+test("cleared background settings restore the plain white default", () => {
+  const cleared = sageBackgroundStyle({ backgroundType: "IMAGE", backgroundImageUrl: null });
+  assert.equal(cleared.backgroundColor, "#ffffff");
+  assert.equal(cleared.backgroundImage, "none");
 });

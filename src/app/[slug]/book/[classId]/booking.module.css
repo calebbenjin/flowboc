@@ -440,3 +440,95 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+/* Date picker for repeating classes (SeriesDatePicker). */
+.datePicker {
+  margin-top: 22px;
+  padding-top: 18px;
+  border-top: 1px solid #ede5f0;
+}
+.datePickerHead {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.datePickerHead > svg {
+  color: #ad93ba;
+  stroke-width: 1.4;
+}
+.datePickerHead h2 {
+  font-family: var(--font-dm-sans), sans-serif;
+  font-size: 11px;
+  font-weight: 600;
+  color: #473c50;
+}
+.datePickerHead span {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10px;
+  color: #806c88;
+}
+.dateTiles {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+  overflow-x: auto;
+  padding-bottom: 4px;
+  scrollbar-width: none;
+}
+.dateTiles::-webkit-scrollbar {
+  display: none;
+}
+.dateTile {
+  flex: 0 0 58px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+  padding: 8px 0 7px;
+  border: 1px solid #e4d9eb;
+  border-radius: 12px;
+  background: #fdfbf8;
+  color: #473c50;
+  transition: border-color 0.2s;
+}
+.dateTile:hover {
+  border-color: var(--booking-accent);
+}
+.dateTile span {
+  font-size: 9px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #8c7894;
+}
+.dateTile strong {
+  font-family: var(--font-fraunces), Georgia, serif;
+  font-size: 22px;
+  font-weight: 400;
+  line-height: 1.1;
+}
+.dateTile small {
+  margin-top: 3px;
+  font-size: 9px;
+  font-weight: 600;
+  color: var(--booking-accent);
+}
+.dateTile[aria-current] {
+  background: var(--booking-accent);
+  border-color: var(--booking-accent);
+  color: white;
+}
+.dateTile[aria-current] :is(span, small) {
+  color: rgb(255 255 255 / 0.85);
+}
+.dateTile[data-full="true"] {
+  opacity: 0.55;
+}
+.dateTile[data-full="true"] strong {
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.dateTile[data-full="true"] small {
+  color: #806c88;
+}

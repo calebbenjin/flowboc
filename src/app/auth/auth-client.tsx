@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
-import { useState, type ComponentProps, type FormEvent } from "react";
+import { useEffect, useState, type ComponentProps, type FormEvent } from "react";
 import { getSession, signIn } from "next-auth/react";
 import { toast } from "sonner";
 import { Check, Eye, EyeOff, Loader2, MailCheck } from "lucide-react";
@@ -51,6 +51,14 @@ export function AuthClient() {
   // Pricing-page CTAs link here as ?plan=starter|pro|premium so the tier
   // picked on the marketing site carries through to the Instructor row
   // onboarding creates (see pendingPlanTier on User).
+  // Google sign-in for a suspended or deleted account comes back here with
+  // ?error=AccessDenied (see the signIn callback in src/lib/auth.ts).
+  const accessDenied = searchParams.get("error") === "AccessDenied";
+  useEffect(() => {
+    if (accessDenied) {
+      toast.error("This account has been suspended or closed. Contact support for help.");
+    }
+  }, [accessDenied]);
   const planParam = searchParams.get("plan")?.toUpperCase();
   const validPlan =
     planParam === "STARTER" || planParam === "PRO" || planParam === "PREMIUM"
@@ -116,7 +124,9 @@ export function AuthClient() {
       toast.error(NETWORK_ERROR_MESSAGE);
       return;
     }
-    if (outcome.value?.error) {
+    if (outcome.value?.code === "account_unavailable") {
+      toast.error("This account has been suspended or closed. Contact support for help.");
+    } else if (outcome.value?.error) {
       toast.error("Invalid email or password");
     } else {
       toast.success("Welcome back");

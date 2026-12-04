@@ -20,9 +20,9 @@ export function sageBackgroundStyle(input: Partial<PageBackground>) {
     !active || background.backgroundType === "IMAGE" || isFlatBackgroundBright(background);
   const image = backgroundImageValue(background);
   return {
-    backgroundColor: backgroundColorValue(background) ?? "#e8ebdf",
+    backgroundColor: backgroundColorValue(background) ?? "#ffffff",
     backgroundImage: !active
-      ? "radial-gradient(ellipse at 50% 20%, #f7f5e9 0%, #e7ebdf 70%)"
+      ? "none"
       : background.backgroundType === "IMAGE"
         ? `linear-gradient(#faf7eeb3, #faf7eeb3), ${image}`
         : (image ?? "none"),

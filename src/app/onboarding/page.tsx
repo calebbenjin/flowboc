@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/db";
+import { accountBlockedReason } from "@/lib/account-status";
 import { canUseProDesign } from "@/lib/public-page-theme";
 import { slugify } from "@/lib/slug";
 import { referralCodeExists } from "@/lib/referral-code";
@@ -57,6 +58,9 @@ export default async function OnboardingPage({
   if (!initialUser) {
     redirect("/auth");
   }
+  if (accountBlockedReason(initialUser)) {
+    redirect("/account-unavailable");
+  }
   let user = initialUser;
 
   // Already finished onboarding — don't re-show step 1. Needed because
@@ -99,6 +103,7 @@ export default async function OnboardingPage({
 
   return (
     <OnboardingClient
+      isNew={!instructor}
       canCustomize={
         instructor
           ? canUseProDesign(instructor)
@@ -112,7 +117,8 @@ export default async function OnboardingPage({
         instagram,
         photoUrl: instructor?.photoUrl ?? null,
         themeColor: instructor?.themeColor ?? "#6355ff",
-        specialties: instructor?.specialties ?? ["Vinyasa", "Yin"],
+        disciplines: instructor?.disciplines ?? [],
+        specialties: instructor?.specialties ?? [],
         slug: defaultSlug,
         currency: instructor?.currency ?? "NGN",
       }}

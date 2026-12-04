@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/db";
+import { LIVE_ACCOUNT } from "@/lib/account-status";
 import { guides } from "@/lib/guides";
 import { siteUrl } from "@/lib/site";
 
@@ -14,6 +15,10 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { path: "", priority: 1, changeFrequency: "weekly" },
     { path: "/features", priority: 0.8, changeFrequency: "monthly" },
     { path: "/pricing", priority: 0.8, changeFrequency: "monthly" },
+    { path: "/for/pilates", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/for/barre", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/for/fitness", priority: 0.7, changeFrequency: "monthly" },
+    { path: "/for/dance", priority: 0.7, changeFrequency: "monthly" },
     { path: "/about", priority: 0.6, changeFrequency: "monthly" },
     { path: "/guides", priority: 0.7, changeFrequency: "weekly" },
     { path: "/referral-program", priority: 0.6, changeFrequency: "monthly" },
@@ -32,7 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   // Published instructor pages — the actual product surface, left out of the
   // sitemap would mean it never gets discovered via search-engine crawling.
   const instructors = await prisma.instructor.findMany({
-    where: { onboardingCompletedAt: { not: null } },
+    where: { onboardingCompletedAt: { not: null }, user: LIVE_ACCOUNT },
     select: { slug: true, updatedAt: true },
   });
 

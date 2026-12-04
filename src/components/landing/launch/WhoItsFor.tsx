@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { Building2, User, Users, Video } from "lucide-react";
 import { TestimonialQuoteCard } from "./TestimonialQuoteCard";
 import { testimonials } from "./testimonial-data";
@@ -15,7 +16,7 @@ const audiences = [
   {
     icon: Video,
     label: "Online",
-    title: "Online yoga classes",
+    title: "Online classes",
     body: "Teach students anywhere, with joining details, a booking confirmation and a reminder sent before every class.",
   },
   {
@@ -32,6 +33,13 @@ const audiences = [
   },
 ];
 
+const disciplines = [
+  { label: "Pilates", href: "/for/pilates" },
+  { label: "Barre", href: "/for/barre" },
+  { label: "Fitness", href: "/for/fitness" },
+  { label: "Dance", href: "/for/dance" },
+];
+
 export function WhoItsFor() {
   // The second quote — the first goes beside How it works. With none
   // (production, until real quotes are added) the cards take the full width.
@@ -45,14 +53,28 @@ export function WhoItsFor() {
             Who it&apos;s for
           </p>
           <h2 className="display mt-4 text-4xl leading-[1.08] tracking-tight text-[#272334] sm:text-5xl">
-            Built for independent yoga instructors,
+            Built for independent instructors,
             <br />
             <em className="font-normal italic text-primary">however you teach.</em>
           </h2>
           <p className="mt-5 text-lg leading-[1.85] text-[#716277]">
-            One booking page for every way you teach, from your first regular class to a full weekly
-            schedule.
+            Yoga, pilates, barre, fitness or dance: one booking page for every way you teach, from
+            your first regular class to a full weekly schedule.
           </p>
+          <nav
+            aria-label="Flowboc for your discipline"
+            className="mt-6 flex flex-wrap justify-center gap-2"
+          >
+            {disciplines.map((d) => (
+              <Link
+                key={d.href}
+                href={d.href}
+                className="rounded-full border border-[#e9e2dc] bg-white px-4 py-1.5 text-xs font-medium text-[#4a4152] hover:border-primary hover:text-primary"
+              >
+                {d.label}
+              </Link>
+            ))}
+          </nav>
         </div>
 
         <div

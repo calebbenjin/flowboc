@@ -1,9 +1,10 @@
 import Image from "next/image";
+import type { CSSProperties, ReactNode } from "react";
 import Link from "next/link";
 import { ArrowRight, CalendarDays, Leaf, Video, BookOpen, Check } from "lucide-react";
 import { PriceTag } from "@/components/PriceTag";
 import {
-  DateChips,
+  SeriesLine,
   socialIcons,
   socialHref,
   type PublicInstructor,
@@ -50,10 +51,23 @@ export function SageSocialLinks({
   );
 }
 
-export function SageProfileHeader({
+// Public-page header: full-width cover photo with a rounded sheet sliding up
+// over it. The sheet carries the page background and holds everything below
+// the cover (profile, blocks, footer), so it's rendered as a wrapper.
+export function SageCoverSheet({
   instructor,
+  style,
+  previewSocials = false,
+  children,
 }: {
-  instructor: Pick<PublicInstructor, "name" | "photoUrl" | "bio" | "coverImageUrl" | "socials">;
+  instructor: Pick<
+    PublicInstructor,
+    "name" | "photoUrl" | "bio" | "coverImageUrl" | "socials" | "specialties"
+  >;
+  style?: CSSProperties;
+  /** Render socials as icons only, not links (landing-page demo). */
+  previewSocials?: boolean;
+  children: ReactNode;
 }) {
   const cover = instructor.coverImageUrl || SAGE_COVER;
   return (
@@ -69,30 +83,40 @@ export function SageProfileHeader({
           className="h-full w-full object-cover"
         />
       </div>
-      <header className="sage-profile">
-        {instructor.photoUrl ? (
-          <Image
-            src={instructor.photoUrl}
-            alt={instructor.name}
-            width={120}
-            height={144}
-            priority
-            sizes="120px"
-            className="sage-portrait"
-          />
-        ) : (
-          <div className="sage-portrait sage-initials">
-            {instructor.name
-              .split(" ")
-              .map((part) => part[0])
-              .slice(0, 2)
-              .join("")}
+      <div className="sage-sheet" style={style}>
+        <header className="sage-hero">
+          <div className="sage-hero-id">
+            {instructor.photoUrl ? (
+              <Image
+                src={instructor.photoUrl}
+                alt={instructor.name}
+                width={112}
+                height={112}
+                priority
+                sizes="(min-width: 640px) 112px, 86px"
+                className="sage-hero-avatar"
+              />
+            ) : (
+              <div className="sage-hero-avatar sage-initials">
+                {instructor.name
+                  .split(" ")
+                  .map((part) => part[0])
+                  .slice(0, 2)
+                  .join("")}
+              </div>
+            )}
+            <div className="min-w-0">
+              <h1>{instructor.name}</h1>
+              {instructor.specialties.length > 0 ? (
+                <p className="sage-hero-disciplines">{instructor.specialties.join(" · ")}</p>
+              ) : null}
+            </div>
           </div>
-        )}
-        <h1>{instructor.name}</h1>
-        {instructor.bio ? <p className="sage-bio">{instructor.bio}</p> : null}
-        <SageSocialLinks socials={instructor.socials} />
-      </header>
+          {instructor.bio ? <p className="sage-hero-bio">{instructor.bio}</p> : null}
+          <SageSocialLinks socials={instructor.socials} preview={previewSocials} />
+        </header>
+        {children}
+      </div>
     </>
   );
 }
@@ -103,7 +127,7 @@ export function SageClassCard({
   currency,
   onWaitlist,
   onJoinWaitlist,
-  dateChips,
+  moreDates = 0,
 }: ClassCardProps) {
   const words = c.description?.trim().split(/\s+/) ?? [];
   const descriptionPreview = words.slice(0, 8).join(" ") + (words.length > 8 ? "…" : "");
@@ -135,14 +159,14 @@ export function SageClassCard({
         </p>
         <p className="text-xs text-muted-foreground">
           {c.mode === "ONLINE" ? "Online" : "In studio"} · {c.durationMinutes} min
-          {c.recurringLabel ? ` · ${c.recurringLabel}` : ""}
+          {c.recurringLabel && moreDates === 0 ? ` · ${c.recurringLabel}` : ""}
         </p>
         {descriptionPreview ? (
           <p className="break-words text-sm leading-snug text-muted-foreground">
             {descriptionPreview}
           </p>
         ) : null}
-        {dateChips ? <DateChips {...dateChips} /> : null}
+        {moreDates > 0 ? <SeriesLine label={c.recurringLabel} moreDates={moreDates} /> : null}
         <PriceTag
           price={c.price}
           originalPrice={c.originalPrice ?? undefined}

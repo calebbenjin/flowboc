@@ -8,7 +8,7 @@ import type { CurrencyCode } from "@/lib/demo";
 
 export type TransactionRow = {
   id: string;
-  type: "CLASS" | "SESSION" | "EBOOK";
+  type: "CLASS" | "SESSION" | "EBOOK" | "PASS";
   title: string;
   name: string;
   email: string;
@@ -75,6 +75,10 @@ async function queryTransactions(
       SELECT e.id, 'EBOOK'::text, COALESCE(i."ebookTitle",'Ebook'), e."buyerName", e."buyerEmail",
         i.id, i.name, i.email, e.currency::text, e.amount, e."paystackFee", e."paymentStatus"::text, e."paystackReference", e."createdAt"
       FROM "EbookPurchase" e JOIN "Instructor" i ON i.id=e."instructorId"
+      UNION ALL
+      SELECT p.id, 'PASS'::text, p.name, p."studentName", p."studentEmail",
+        i.id, i.name, i.email, p.currency::text, p.amount, p."paystackFee", p."paymentStatus"::text, p."paystackReference", p."createdAt"
+      FROM "Pass" p JOIN "Instructor" i ON i.id=p."instructorId"
     ), filtered AS (SELECT * FROM transactions t WHERE ${Prisma.join(conditions, " AND ")})`;
   const order =
     filters.sort === "oldest"
@@ -99,6 +103,14 @@ async function queryTransactions(
 export async function getAdminTransactions(params: TransactionParams) {
   await requireAdmin();
   return queryTransactions(params);
+}
+// One instructor's transactions, for the admin user details page.
+export async function getAdminInstructorTransactions(
+  instructorId: string,
+  params: TransactionParams,
+) {
+  await requireAdmin();
+  return queryTransactions(params, instructorId);
 }
 export async function getInstructorTransactions(params: TransactionParams) {
   const instructor = await requireInstructor();

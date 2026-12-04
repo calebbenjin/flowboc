@@ -14,6 +14,15 @@ const denied = [
 ];
 function loadActions(path, account) {
   const writes = [];
+  const instructorRow = async () => ({
+    id: "teacher",
+    slug: "teacher",
+    videoCallEnabled: true,
+    consultationLink: "https://example.com/session",
+    ebookEnabled: true,
+    ebookFileUrl: "https://example.com/ebook.pdf",
+    ...account,
+  });
   const dependencies = {
     "@/lib/offer-access": { canUseProOffers },
     "@/lib/payout-setup": { needsPayoutSetup },
@@ -23,15 +32,9 @@ function loadActions(path, account) {
     "@/lib/db": {
       prisma: {
         instructor: {
-          findUnique: async () => ({
-            id: "teacher",
-            slug: "teacher",
-            videoCallEnabled: true,
-            consultationLink: "https://example.com/session",
-            ebookEnabled: true,
-            ebookFileUrl: "https://example.com/ebook.pdf",
-            ...account,
-          }),
+          findUnique: instructorRow,
+          // Public actions use findFirst so they can skip suspended accounts.
+          findFirst: instructorRow,
           update: async (data) => writes.push(data),
         },
       },

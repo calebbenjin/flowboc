@@ -3,6 +3,7 @@
 import { prisma } from "@/lib/db";
 import { requireInstructor } from "@/lib/require-instructor";
 import { siteUrl } from "@/lib/site";
+import { creditReturns } from "@/lib/passes";
 import {
   sendBookingConfirmationEmail,
   sendCancellationEmail,
@@ -116,21 +117,41 @@ export async function markAttendance(bookingId: string, attended: boolean): Prom
   return { ok: true };
 }
 
-export async function cancelBooking(bookingId: string): Promise<ActionResult> {
+export async function cancelBooking(
+  bookingId: string,
+): Promise<{ ok: true; message: string } | { ok: false; error: string }> {
   const instructor = await requireInstructor();
-  const booking = await prisma.booking.findUnique({ where: { id: bookingId } });
+  const booking = await prisma.booking.findUnique({
+    where: { id: bookingId },
+    include: { class: { select: { startAt: true, deadlineMinutesBeforeStart: true } } },
+  });
   if (!booking || booking.instructorId !== instructor.id) throw new Error("Booking not found");
+
+  // Booked with a pass: no money to refund. Before the booking deadline the
+  // credit goes back (unlinking returns it); later, it stays used.
+  const returnCredit = booking.passId !== null && creditReturns(booking.class);
 
   await prisma.booking.update({
     where: { id: bookingId },
-    data: {
-      status: "CANCELLED",
-      // Mark it for refund tracking — this doesn't call Paystack's refund
-      // API, just records that money was taken for a booking that no longer
-      // stands, so revenue/payout views stop showing it as a clean PAID sale.
-      paymentStatus: booking.paymentStatus === "PAID" ? "REFUNDED" : booking.paymentStatus,
-    },
+    data: booking.passId
+      ? {
+          status: "CANCELLED",
+          paymentStatus: "CANCELLED",
+          ...(returnCredit ? { passId: null } : {}),
+        }
+      : {
+          status: "CANCELLED",
+          // Mark it for refund tracking — this doesn't call Paystack's refund
+          // API, just records that money was taken for a booking that no longer
+          // stands, so revenue/payout views stop showing it as a clean PAID sale.
+          paymentStatus: booking.paymentStatus === "PAID" ? "REFUNDED" : booking.paymentStatus,
+        },
   });
+  const message = !booking.passId
+    ? "Booking cancelled"
+    : returnCredit
+      ? "Booking cancelled. The class went back on their pass."
+      : "Booking cancelled. It was a late cancel, so the class stays used on their pass.";
 
   // Cancelling frees a spot — flip a FULL class back to PUBLISHED.
   const cls = await prisma.yogaClass.findUnique({ where: { id: booking.classId } });
@@ -170,7 +191,7 @@ export async function cancelBooking(bookingId: string): Promise<ActionResult> {
     }
   }
 
-  return { ok: true };
+  return { ok: true, message };
 }
 
 export async function promoteWaitlistEntry(entryId: string): Promise<ActionResult> {

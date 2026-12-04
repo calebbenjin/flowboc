@@ -1,3 +1,4 @@
+import { classesLabel, jobTitleFor } from "@/lib/disciplines";
 import { getPublicPageContent } from "@/lib/public-page-content";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
@@ -19,12 +20,13 @@ export async function generateMetadata({
 
   // Location goes in the title, not just the description — "yoga classes in
   // Lekki" is how students search, and the title carries the most weight.
+  const classes = classesLabel(instructor.disciplines);
   const title = instructor.location
-    ? `Yoga classes in ${instructor.location} with ${instructor.name}`
-    : `${instructor.name} — Book a yoga class`;
+    ? `${classes} in ${instructor.location} with ${instructor.name}`
+    : `${instructor.name} — ${classes}`;
   return {
     title,
-    description: `Book upcoming yoga classes with ${instructor.name}${instructor.location ? ` in ${instructor.location}` : ""}. See live availability and pay online. No account needed.`,
+    description: `Book upcoming ${classes.toLowerCase()} with ${instructor.name}${instructor.location ? ` in ${instructor.location}` : ""}. See live availability and pay online. No account needed.`,
     alternates: { canonical: `/${slug}` },
     openGraph: {
       title,
@@ -57,7 +59,7 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
     url: `${siteUrl}/${instructor.slug}`,
     ...(instructor.photoUrl ? { image: instructor.photoUrl } : {}),
     ...(instructor.bio ? { description: instructor.bio } : {}),
-    jobTitle: "Yoga Instructor",
+    jobTitle: jobTitleFor(instructor.disciplines),
     ...(instructor.location
       ? { address: { "@type": "PostalAddress", addressLocality: instructor.location } }
       : {}),

@@ -11,7 +11,7 @@ import { AnalyticsClient } from "./analytics-client";
 
 export const metadata: Metadata = {
   title: "Analytics — Flowboc",
-  description: "Revenue, booking page views and engagement for your yoga classes.",
+  description: "Revenue, booking page views and engagement for your classes.",
   openGraph: {
     title: "Analytics — Flowboc",
     description: "How your booking page is performing.",

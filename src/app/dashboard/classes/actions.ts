@@ -354,6 +354,12 @@ export async function cancelClass(classId: string): Promise<ActionResult> {
       where: { id: classId },
       data: { status: "CANCELLED", cancelledAt: new Date() },
     }),
+    // Booked with a pass: nothing to refund, and the class goes back on
+    // the pass. Runs first so the PAID rule below doesn't mark it REFUNDED.
+    prisma.booking.updateMany({
+      where: { classId, status: "CONFIRMED", passId: { not: null } },
+      data: { status: "CANCELLED", paymentStatus: "CANCELLED", passId: null },
+    }),
     // Paid bookings get marked REFUNDED (tracking only — doesn't call
     // Paystack's refund API) so revenue/payout views stop showing them as
     // clean sales; unpaid ones just move straight to CANCELLED.

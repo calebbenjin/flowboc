@@ -24,6 +24,12 @@ import Image from "next/image";
 const nav = [
   { to: "/dashboard", label: "Overview", icon: dashboardIcons.overview, mobile: true },
   { to: "/dashboard/classes", label: "Classes", icon: dashboardIcons.classes, mobile: true },
+  {
+    to: "/dashboard/passes",
+    label: "Packs & memberships",
+    icon: dashboardIcons.passes,
+    mobile: false,
+  },
   { to: "/dashboard/offers", label: "Offers", icon: dashboardIcons.offers, mobile: false },
   { to: "/dashboard/analytics", label: "Analytics", icon: dashboardIcons.analytics, mobile: false },
   { to: "/dashboard/students", label: "Students", icon: dashboardIcons.students, mobile: true },
@@ -49,7 +55,13 @@ const nav = [
 const navGroups = [
   {
     label: "Teach",
-    paths: ["/dashboard", "/dashboard/classes", "/dashboard/offers", "/dashboard/students"],
+    paths: [
+      "/dashboard",
+      "/dashboard/classes",
+      "/dashboard/passes",
+      "/dashboard/offers",
+      "/dashboard/students",
+    ],
   },
   {
     label: "Grow",

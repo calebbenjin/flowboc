@@ -19,6 +19,7 @@ import {
   Flower2,
   ArrowLeft,
   ChevronDown,
+  Repeat,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { NewsletterOptIn } from "@/components/NewsletterOptIn";
@@ -37,6 +38,7 @@ import {
   initiatePayment,
   verifyPayment,
 } from "./actions";
+import { requestPassCode } from "../../passes/actions";
 
 const NETWORK_ERROR_MESSAGE = "Network error — please check your connection and try again.";
 
@@ -59,8 +61,62 @@ export type BookableClass = {
   price: number;
   originalPrice: number | null;
   cancellationPolicy: string | null;
+  recurringLabel?: string | null;
   spots: number;
 };
+
+export type SeriesDate = { id: string; startAt: Date; timezone: string; spots: number };
+
+// Upcoming dates of a repeating class. Each tile is a link to that date's own
+// booking page, so spots, price and payment all stay per date.
+function SeriesDatePicker({
+  slug,
+  selectedId,
+  label,
+  dates,
+}: {
+  slug: string;
+  selectedId: string;
+  label: string | null | undefined;
+  dates: SeriesDate[];
+}) {
+  const part = (date: SeriesDate, options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat("en-US", { timeZone: date.timezone, ...options }).format(date.startAt);
+  return (
+    <section className={styles["datePicker"]} aria-labelledby="pick-date">
+      <div className={styles["datePickerHead"]}>
+        <CalendarDays size={16} />
+        <h2 id="pick-date">Choose a date</h2>
+        {label && (
+          <span>
+            <Repeat size={12} /> {label}
+          </span>
+        )}
+      </div>
+      <div className={styles["dateTiles"]}>
+        {dates.map((date) => (
+          <Link
+            key={date.id}
+            href={`/${slug}/book/${date.id}`}
+            replace
+            scroll={false}
+            aria-current={date.id === selectedId ? "date" : undefined}
+            aria-label={`${part(date, { weekday: "long", month: "long", day: "numeric" })}, ${
+              date.spots > 0 ? `${date.spots} spots left` : "full"
+            }`}
+            data-full={date.spots <= 0}
+            className={styles["dateTile"]}
+          >
+            <span>{part(date, { weekday: "short" })}</span>
+            <strong>{part(date, { day: "numeric" })}</strong>
+            <span>{part(date, { month: "short" })}</span>
+            <small>{date.spots > 0 ? `${date.spots} left` : "Full"}</small>
+          </Link>
+        ))}
+      </div>
+    </section>
+  );
+}
 
 export function BookingFlowClient({
   slug,
@@ -69,6 +125,8 @@ export function BookingFlowClient({
   cls,
   instructorPhoto = null,
   accentColor = "#6355ff",
+  passes = { offered: false, suggestion: null },
+  seriesDates = [],
 }: {
   slug: string;
   instructorName: string;
@@ -76,12 +134,20 @@ export function BookingFlowClient({
   cls: BookableClass;
   instructorPhoto?: string | null;
   accentColor?: string;
+  passes?: { offered: boolean; suggestion: { name: string; price: number } | null };
+  seriesDates?: SeriesDate[];
 }) {
   const searchParams = useSearchParams();
   const returningReference = searchParams.get("reference");
 
   const [step, setStep] = useState<Step>(returningReference ? "confirming" : "details");
   const [name, setName] = useState("");
+  // Paying with a class pack or membership: email a code, then book with it.
+  const [payWith, setPayWith] = useState<"card" | "pass">("card");
+  const [codeSent, setCodeSent] = useState(false);
+  const [passLabel, setPassLabel] = useState<string | null>(null);
+  const offerPass = passes.offered && cls.price > 0;
+  const usingPass = offerPass && payWith === "pass";
   const progressRef = useRef<HTMLElement>(null);
   const previousStep = useRef(step);
   useEffect(() => {
@@ -234,6 +300,19 @@ export function BookingFlowClient({
             <Button asChild variant="clay" className="mt-6">
               <Link href={`/${slug}`}>Back to booking page</Link>
             </Button>
+            {seriesDates.length > 1 && (
+              <div
+                className="mt-8 text-left"
+                style={{ "--booking-accent": accentColor } as CSSProperties}
+              >
+                <SeriesDatePicker
+                  slug={slug}
+                  selectedId={cls.id}
+                  label={cls.recurringLabel}
+                  dates={seriesDates}
+                />
+              </div>
+            )}
           </div>
         </div>
       </div>
@@ -243,6 +322,22 @@ export function BookingFlowClient({
   async function handleDetailsSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
+
+    if (usingPass && !codeSent) {
+      const sent = await detailsAction.run(() =>
+        requestPassCode({ slug, email: String(formData.get("em") ?? "") }),
+      );
+      if (sent.outcome !== "success") {
+        toast.error(NETWORK_ERROR_MESSAGE);
+        return;
+      }
+      if (!sent.value.ok) {
+        toast.error(sent.value.error);
+        return;
+      }
+      setCodeSent(true);
+      return;
+    }
 
     const outcome = await detailsAction.run(() =>
       createBookingIntent({
@@ -254,6 +349,7 @@ export function BookingFlowClient({
         emergencyContact: String(formData.get("ec") ?? ""),
         notes: String(formData.get("nt") ?? ""),
         newsletterOptIn: formData.get("newsletterOptIn") === "on",
+        ...(usingPass ? { passCode: String(formData.get("code") ?? "") } : {}),
       }),
     );
     if (outcome.outcome !== "success") {
@@ -271,6 +367,7 @@ export function BookingFlowClient({
         );
       }
       if (!result.isFree) localStorage.setItem(resumeKey(cls.id), result.bookingId);
+      if (result.passLabel) setPassLabel(result.passLabel);
       setBookingId(result.bookingId);
       setStep(result.isFree ? "done" : "payment");
     } else {
@@ -278,7 +375,8 @@ export function BookingFlowClient({
     }
   }
 
-  const steps: Step[] = cls.price === 0 ? ["details", "done"] : ["details", "payment", "done"];
+  const steps: Step[] =
+    cls.price === 0 || usingPass ? ["details", "done"] : ["details", "payment", "done"];
   return (
     <div className={styles["page"]} style={{ "--booking-accent": accentColor } as CSSProperties}>
       <div className={styles["container"]}>
@@ -327,6 +425,14 @@ export function BookingFlowClient({
                 <span>{cls.price === 0 ? "No payment needed" : "per person"}</span>
               </div>
             </div>
+            {step === "details" && seriesDates.length > 1 && (
+              <SeriesDatePicker
+                slug={slug}
+                selectedId={cls.id}
+                label={cls.recurringLabel}
+                dates={seriesDates}
+              />
+            )}
             <dl className={styles["classDetails"]}>
               <div>
                 <CalendarDays size={18} />
@@ -422,6 +528,7 @@ export function BookingFlowClient({
                   type="email"
                   autoComplete="email"
                   required
+                  readOnly={usingPass && codeSent}
                   placeholder="you@example.com"
                 />
               </div>
@@ -462,6 +569,75 @@ export function BookingFlowClient({
                 <p>Only share what you’re comfortable sharing.</p>
               </div>
             </details>
+            {offerPass ? (
+              <fieldset className="space-y-2">
+                <legend className="mb-2 text-sm font-medium">How would you like to pay?</legend>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  {(
+                    [
+                      ["card", `Pay ${money(cls.price, currency)}`, "Card, bank or mobile money"],
+                      ["pass", "Use my pass", "Class pack or membership"],
+                    ] as const
+                  ).map(([value, label, hint]) => (
+                    <label
+                      key={value}
+                      className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-white p-3.5 has-checked:border-(--booking-accent) has-checked:bg-(--booking-accent)/5"
+                    >
+                      <input
+                        type="radio"
+                        name="payWith"
+                        value={value}
+                        checked={payWith === value}
+                        onChange={() => {
+                          setPayWith(value);
+                          setCodeSent(false);
+                        }}
+                        className="mt-1 accent-(--booking-accent)"
+                      />
+                      <span>
+                        <span className="block text-sm font-medium">{label}</span>
+                        <span className="block text-xs text-muted-foreground">{hint}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                {usingPass && codeSent ? (
+                  <div className="space-y-2 pt-2">
+                    <Label htmlFor="code">The 6-digit code from your email</Label>
+                    <Input
+                      id="code"
+                      name="code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      pattern="[0-9]{6}"
+                      maxLength={6}
+                      required
+                      autoFocus
+                      placeholder="123456"
+                    />
+                    <p className="text-xs text-muted-foreground">
+                      If this email has a pass with {instructorName.split(" ")[0]}, the code is on
+                      its way.{" "}
+                      <button
+                        type="button"
+                        className="underline underline-offset-2"
+                        onClick={() => setCodeSent(false)}
+                      >
+                        Change email or resend
+                      </button>
+                    </p>
+                  </div>
+                ) : null}
+                {!usingPass && passes.suggestion ? (
+                  <p className="pt-1 text-xs text-muted-foreground">
+                    Coming regularly?{" "}
+                    <Link href={`/${slug}/passes`} className="underline underline-offset-2">
+                      Get {passes.suggestion.name} for {money(passes.suggestion.price, currency)}
+                    </Link>
+                  </p>
+                ) : null}
+              </fieldset>
+            ) : null}
             <NewsletterOptIn />
 
             <Button
@@ -474,10 +650,16 @@ export function BookingFlowClient({
               {detailsAction.isSlow
                 ? "Still working — check your connection…"
                 : detailsAction.isPending
-                  ? "Reserving your spot…"
-                  : cls.price === 0
-                    ? "Reserve my spot"
-                    : "Continue to payment"}
+                  ? usingPass && !codeSent
+                    ? "Sending your code…"
+                    : "Reserving your spot…"
+                  : usingPass
+                    ? codeSent
+                      ? "Book with my pass"
+                      : "Email me a code"
+                    : cls.price === 0
+                      ? "Reserve my spot"
+                      : "Continue to payment"}
             </Button>
           </form>
         )}
@@ -559,9 +741,11 @@ export function BookingFlowClient({
                 : (cls.location ?? "Location to be confirmed")}
             </p>
             <p className="mt-4 text-sm">
-              {cls.price === 0
-                ? "Your place is reserved. No payment needed."
-                : `Your payment of ${money(cls.price, currency)} is confirmed.`}{" "}
+              {passLabel
+                ? `Booked with your pass · ${passLabel}.`
+                : cls.price === 0
+                  ? "Your place is reserved. No payment needed."
+                  : `Your payment of ${money(cls.price, currency)} is confirmed.`}{" "}
               Your booking confirmation will be sent by email.
             </p>
 

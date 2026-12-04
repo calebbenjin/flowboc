@@ -11,7 +11,7 @@ export const getCurrentInstructor = cache(async () => {
   if (!session?.user?.id) return null;
   return prisma.instructor.findUnique({
     where: { userId: session.user.id },
-    include: { socials: true },
+    include: { socials: true, user: { select: { suspendedAt: true, deletedAt: true } } },
   });
 });
 

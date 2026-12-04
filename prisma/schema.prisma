@@ -48,6 +48,14 @@ model User {
   // default.
   pendingPlanTier PlanTier?
 
+  // Set by an admin (src/app/admin/users/actions.ts). Either one blocks
+  // sign-in and the dashboard, and takes the public page offline. A soft
+  // delete keeps every row so the account can be restored; a hard delete
+  // removes the User row and everything that cascades from it.
+  suspendedAt   DateTime?
+  suspendReason String?
+  deletedAt     DateTime?
+
   instructor Instructor?
 
   createdAt DateTime @default(now())
@@ -151,20 +159,34 @@ model SubscriptionPlan {
   @@index([providerPlanCode])
 }
 
+// What an instructor teaches — drives the specialty suggestions and the
+// public page's schema.org jobTitle. OTHER covers anything not listed
+// (meditation, martial arts…) without blocking signup.
+enum Discipline {
+  YOGA
+  PILATES
+  BARRE
+  FITNESS
+  DANCE
+  OTHER
+}
+
 model Instructor {
   id     String @id @default(cuid())
   userId String @unique
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   name             String
-  slug             String   @unique
+  slug             String       @unique
   photoUrl         String?
   bio              String?
   location         String?
   email            String
   phone            String?
   consultationLink String?
-  specialties      String[] @default([])
+  specialties      String[]     @default([])
+  // Existing instructors (all yoga before this field) default to YOGA.
+  disciplines      Discipline[] @default([YOGA])
 
   timezone              String       @default("Africa/Lagos")
   currency              CurrencyCode @default(NGN)
@@ -294,6 +316,9 @@ model Instructor {
   newsletterCampaigns    NewsletterCampaign[]
   videoCallBookings      VideoCallBooking[]
   ebookPurchases         EbookPurchase[]
+  passProducts           PassProduct[]
+  passes                 Pass[]
+  studentCodes           StudentCode[]
   feedback               Feedback[]
   activityEvents         AdminActivityEvent[]
 
@@ -423,6 +448,14 @@ model Booking {
 
   attended Boolean @default(false)
 
+  // Set when the booking used a class pack or membership instead of a
+  // payment (amount 0). A pass's used credits are simply its linked
+  // bookings, so returning a credit means unlinking the booking — done when
+  // the class is cancelled or the booking is cancelled before its deadline.
+  // A late cancel or no-show keeps the link, so the credit stays used.
+  passId String?
+  pass   Pass?   @relation(fields: [passId], references: [id], onDelete: SetNull)
+
   bookedAt             DateTime  @default(now())
   reservationExpiresAt DateTime?
   reminderSentAt       DateTime?
@@ -435,6 +468,7 @@ model Booking {
   @@index([classId])
   @@index([instructorId])
   @@index([studentEmail])
+  @@index([passId])
 }
 
 model WaitlistEntry {
@@ -746,6 +780,11 @@ enum AdminEventType {
   REFERRAL_PAYOUT_APPROVED
   REFERRAL_PAYOUT_REJECTED
   FEEDBACK_SUBMITTED
+  USER_SUSPENDED
+  USER_UNSUSPENDED
+  USER_DELETED
+  USER_RESTORED
+  USER_HARD_DELETED
 }
 
 // Insert-only platform activity feed for /admin/overview. message is a
@@ -761,4 +800,93 @@ model AdminActivityEvent {
 
   @@index([createdAt])
   @@index([instructorId])
+}
+
+enum PassKind {
+  PACK
+  MEMBERSHIP
+}
+
+// What an instructor sells: "10 classes for 40,000, valid 60 days" (PACK,
+// every plan) or "25,000 a month, unlimited" (MEMBERSHIP, Pro). Covers all
+// of the instructor's classes. Archived rather than deleted once sold, so
+// passes keep their history.
+model PassProduct {
+  id           String     @id @default(cuid())
+  instructorId String
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  kind         PassKind
+  name         String
+  // Classes included. Null means unlimited (memberships only).
+  credits      Int?
+  price        Int
+  // How long a pass lasts from purchase. Memberships are always 30 days.
+  validityDays Int
+  active       Boolean  @default(true)
+
+  passes Pass[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([instructorId])
+}
+
+// One purchase of a PassProduct by a student, identified by email like
+// every other booking (students have no accounts). A membership renewal is
+// a new Pass that starts when the previous one ends. Name, credits and
+// dates are copied at purchase so editing the product never changes what
+// someone already bought.
+model Pass {
+  id           String      @id @default(cuid())
+  productId    String
+  product      PassProduct @relation(fields: [productId], references: [id], onDelete: NoAction)
+  instructorId String
+  instructor   Instructor  @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+
+  studentName  String
+  studentEmail String
+  studentPhone String?
+
+  kind    PassKind
+  name    String
+  credits Int?
+
+  // Set once payment clears (see finalizePassPurchase in src/lib/passes.ts).
+  startsAt  DateTime?
+  expiresAt DateTime?
+
+  amount            Int
+  currency          CurrencyCode
+  paymentStatus     PaymentStatus @default(PENDING)
+  paystackReference String?       @unique
+  paystackFee       Float?
+  source            BookingSource @default(ONLINE)
+
+  // Sent once per pass: the pack-expiry or membership-renewal email.
+  reminderSentAt DateTime?
+
+  bookings Booking[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([instructorId, studentEmail])
+}
+
+// Six-digit email code proving a student owns an email before their pass
+// is used or shown. Stored hashed; one live code per instructor + email.
+model StudentCode {
+  id           String     @id @default(cuid())
+  instructorId String
+  instructor   Instructor @relation(fields: [instructorId], references: [id], onDelete: Cascade)
+  email        String
+  codeHash     String
+  attempts     Int        @default(0)
+  expiresAt    DateTime
+
+  createdAt DateTime @default(now())
+
+  @@unique([instructorId, email])
 }

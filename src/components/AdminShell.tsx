@@ -13,12 +13,14 @@ import {
   MessageCircleHeart,
   Share2,
   Tag,
+  Users,
 } from "lucide-react";
 import posthog from "posthog-js";
 import { cn } from "@/lib/utils";
 
 const nav = [
   { to: "/admin/overview", label: "Overview", icon: LayoutDashboard },
+  { to: "/admin/users", label: "Users", icon: Users },
   { to: "/admin/transactions", label: "Transactions", icon: ReceiptText },
   { to: "/admin/billing", label: "Billing", icon: CreditCard },
   { to: "/admin/referrals", label: "Referrals", icon: Share2 },
