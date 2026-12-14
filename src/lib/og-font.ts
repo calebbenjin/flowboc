@@ -15,3 +15,23 @@ export async function loadFrauncesFont(weight: 500 | 600, text: string) {
   const res = await fetch(fontUrl);
   return res.arrayBuffer();
 }
+
+// Both Fraunces weights for an OG image. If Google Fonts can't be reached
+// the image falls back to ImageResponse's built-in font instead of failing:
+// several OG images are prerendered at build time, so a throw here would
+// fail the whole deploy.
+export async function loadOgFonts(text: string) {
+  try {
+    const [regular, semibold] = await Promise.all([
+      loadFrauncesFont(500, text),
+      loadFrauncesFont(600, text),
+    ]);
+    return [
+      { name: "Fraunces", data: regular, weight: 500 as const, style: "normal" as const },
+      { name: "Fraunces", data: semibold, weight: 600 as const, style: "normal" as const },
+    ];
+  } catch (error) {
+    console.error("OG image font failed to load; using the default font.", error);
+    return [];
+  }
+}

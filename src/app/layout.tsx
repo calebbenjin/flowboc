@@ -1,5 +1,5 @@
 import type { Metadata, Viewport } from "next";
-import { Fraunces, DM_Sans } from "next/font/google";
+import localFont from "next/font/local";
 import type { ReactNode } from "react";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 
@@ -9,18 +9,24 @@ import { Toaster } from "@/components/ui/sonner";
 import { siteDescription, siteKeywords, siteName, siteTitle, siteUrl } from "@/lib/site";
 import "./globals.css";
 
-const fraunces = Fraunces({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+// Self-hosted (latin, variable weight 400–600) rather than next/font/google:
+// fetching from Google Fonts at build time failed intermittently on Vercel
+// and took the whole build down with it.
+const fraunces = localFont({
+  src: "./fonts/fraunces-latin.woff2",
+  weight: "400 600",
   variable: "--font-fraunces",
   display: "swap",
+  fallback: ["ui-serif", "Georgia", "serif"],
+  adjustFontFallback: "Times New Roman",
 });
 
-const dmSans = DM_Sans({
-  subsets: ["latin"],
-  weight: ["400", "500", "600"],
+const dmSans = localFont({
+  src: "./fonts/dm-sans-latin.woff2",
+  weight: "400 600",
   variable: "--font-dm-sans",
   display: "swap",
+  fallback: ["ui-sans-serif", "system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {

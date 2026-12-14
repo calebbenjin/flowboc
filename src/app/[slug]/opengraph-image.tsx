@@ -2,7 +2,7 @@ import { ImageResponse } from "next/og";
 import { prisma } from "@/lib/db";
 import { LIVE_ACCOUNT } from "@/lib/account-status";
 import { siteHost } from "@/lib/site";
-import { loadFrauncesFont } from "@/lib/og-font";
+import { loadOgFonts } from "@/lib/og-font";
 
 export const alt = "Book a class";
 export const size = { width: 1200, height: 630 };
@@ -52,10 +52,9 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
     new Set(`${name}${subhead}${siteHost}/${slug}BOOK A CLASS WITH`),
   ).join("");
 
-  const [photoSrc, frauncesRegular, frauncesSemibold] = await Promise.all([
+  const [photoSrc, fonts] = await Promise.all([
     loadPhoto(instructor?.photoUrl ?? null),
-    loadFrauncesFont(500, FONT_TEXT),
-    loadFrauncesFont(600, FONT_TEXT),
+    loadOgFonts(FONT_TEXT),
   ]);
 
   return new ImageResponse(
@@ -131,10 +130,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
     </div>,
     {
       ...size,
-      fonts: [
-        { name: "Fraunces", data: frauncesRegular, weight: 500, style: "normal" },
-        { name: "Fraunces", data: frauncesSemibold, weight: 600, style: "normal" },
-      ],
+      fonts,
     },
   );
 }
