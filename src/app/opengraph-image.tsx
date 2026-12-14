@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { siteHost } from "@/lib/site";
-import { loadFrauncesFont } from "@/lib/og-font";
+import { loadOgFonts } from "@/lib/og-font";
 
 export const alt = "Flowboc — Simple booking for yoga and fitness instructors";
 export const size = { width: 1200, height: 630 };
@@ -24,10 +24,9 @@ const FONT_TEXT = Array.from(
 ).join("");
 
 export default async function OpengraphImage() {
-  const [logoBuffer, frauncesRegular, frauncesSemibold] = await Promise.all([
+  const [logoBuffer, fonts] = await Promise.all([
     readFile(join(process.cwd(), "public/flowboc-logo.png")),
-    loadFrauncesFont(500, FONT_TEXT),
-    loadFrauncesFont(600, FONT_TEXT),
+    loadOgFonts(FONT_TEXT),
   ]);
   const logoSrc = `data:image/png;base64,${logoBuffer.toString("base64")}`;
 
@@ -85,10 +84,7 @@ export default async function OpengraphImage() {
     </div>,
     {
       ...size,
-      fonts: [
-        { name: "Fraunces", data: frauncesRegular, weight: 500, style: "normal" },
-        { name: "Fraunces", data: frauncesSemibold, weight: 600, style: "normal" },
-      ],
+      fonts,
     },
   );
 }

@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ImageResponse } from "next/og";
 import { siteHost } from "@/lib/site";
-import { loadFrauncesFont } from "@/lib/og-font";
+import { loadOgFonts } from "@/lib/og-font";
 
 // Shared social card for content pages (guides, discipline and country
 // pages), in the same style as the root opengraph-image.tsx.
@@ -26,10 +26,9 @@ export async function renderOgCard({
   const fontText = Array.from(
     new Set(`${eyebrow.toUpperCase()}${headline}${subhead ?? ""}${siteHost}`),
   ).join("");
-  const [logoBuffer, frauncesRegular, frauncesSemibold] = await Promise.all([
+  const [logoBuffer, fonts] = await Promise.all([
     readFile(join(process.cwd(), "public/flowboc-logo.png")),
-    loadFrauncesFont(500, fontText),
-    loadFrauncesFont(600, fontText),
+    loadOgFonts(fontText),
   ]);
   const logoSrc = `data:image/png;base64,${logoBuffer.toString("base64")}`;
 
@@ -95,10 +94,7 @@ export async function renderOgCard({
     </div>,
     {
       ...ogSize,
-      fonts: [
-        { name: "Fraunces", data: frauncesRegular, weight: 500, style: "normal" },
-        { name: "Fraunces", data: frauncesSemibold, weight: 600, style: "normal" },
-      ],
+      fonts,
     },
   );
 }
