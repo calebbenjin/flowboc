@@ -19,14 +19,10 @@ const HEADLINE = "Create your class. Share your link. Get paid.";
 const SUBHEAD = "Classes, payments, students and reminders — all in one booking page.";
 const DOMAIN = siteHost;
 
-const FONT_TEXT = Array.from(
-  new Set(`${EYEBROW.toUpperCase()}${HEADLINE}${SUBHEAD}${DOMAIN}`),
-).join("");
-
 export default async function OpengraphImage() {
   const [logoBuffer, fonts] = await Promise.all([
     readFile(join(process.cwd(), "public/flowboc-logo.png")),
-    loadOgFonts(FONT_TEXT),
+    loadOgFonts(),
   ]);
   const logoSrc = `data:image/png;base64,${logoBuffer.toString("base64")}`;
 

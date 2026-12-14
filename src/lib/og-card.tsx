@@ -23,12 +23,9 @@ export async function renderOgCard({
   headline: string;
   subhead?: string;
 }) {
-  const fontText = Array.from(
-    new Set(`${eyebrow.toUpperCase()}${headline}${subhead ?? ""}${siteHost}`),
-  ).join("");
   const [logoBuffer, fonts] = await Promise.all([
     readFile(join(process.cwd(), "public/flowboc-logo.png")),
-    loadOgFonts(fontText),
+    loadOgFonts(),
   ]);
   const logoSrc = `data:image/png;base64,${logoBuffer.toString("base64")}`;
 
