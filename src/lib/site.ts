@@ -108,9 +108,14 @@ export function getMarket(slug: string) {
   return siteMarkets.find((m) => m.slug === slug);
 }
 
-// Flowboc's own profiles, published as the Organization's sameAs so answer
-// engines tie them to one entity. Full URLs; add each one as it goes live.
-export const siteSocials: string[] = [];
+// Flowboc's own profiles: shown in the site footers and published as the
+// Organization's sameAs so answer engines tie them to one entity.
+export const siteSocialLinks = [
+  { platform: "instagram", label: "Instagram", href: "https://www.instagram.com/flowboc.app/" },
+  { platform: "tiktok", label: "TikTok", href: "https://www.tiktok.com/@flowboc" },
+] as const;
+
+export const siteSocials: string[] = siteSocialLinks.map((s) => s.href);
 
 // IndexNow key (public by design: it is served at /{key}.txt). See
 // src/lib/indexnow.ts.

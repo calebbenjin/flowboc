@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Instagram, Youtube, Music2 } from "lucide-react";
 import Image from "next/image";
 import { CookieSettingsButton } from "@/components/CookieBanner";
+import { SocialLinks } from "@/components/landing/SocialLinks";
 
 const columns = [
   // {
@@ -47,16 +47,10 @@ export function Footer() {
           <p className="mt-3 max-w-xs text-sm text-muted-foreground">
             Simple booking software for independent yoga instructors.
           </p>
-          <div className="mt-5 flex gap-2">
-            {[Instagram, Music2, Youtube].map((Icon, i) => (
-              <span
-                key={i}
-                className="grid size-11 place-items-center rounded-full border border-border bg-card text-muted-foreground"
-              >
-                <Icon className="size-4" />
-              </span>
-            ))}
-          </div>
+          <SocialLinks
+            className="mt-5"
+            linkClassName="border-border bg-card text-muted-foreground hover:text-foreground"
+          />
         </div>
         {columns.map((col) => (
           <div key={col.title}>
