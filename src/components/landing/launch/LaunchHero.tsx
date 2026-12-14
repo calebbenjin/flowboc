@@ -18,7 +18,7 @@ export function LaunchHero() {
           </div>
           <h1 className="display mt-6 text-4xl leading-[1.04] tracking-tight text-[#272334] font-bold sm:text-6xl lg:text-[4rem] capitalize">
             Manage Bookings <br />
-             and payments <br /> for your yoga classes, <br />{" "}
+            and payments <br /> for your yoga classes, <br />{" "}
             <em className="font-bold italic text-primary">all in one link.</em>
           </h1>
           <p className="mt-6 max-w-[630px] text-base leading-[1.85] text-[#716277]">
