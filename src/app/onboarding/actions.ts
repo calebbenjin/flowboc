@@ -14,6 +14,8 @@ import { isReservedSlug, isValidSlugFormat } from "@/lib/reserved-slugs";
 import { slugify } from "@/lib/slug";
 import { newTrialEndsAt } from "@/lib/trial";
 import { DISCIPLINES } from "@/lib/disciplines";
+import { pingIndexNow } from "@/lib/indexnow";
+import { after } from "next/server";
 import type { CurrencyCode, Discipline } from "@/generated/prisma/enums";
 
 // Referral attribution only makes sense the moment an Instructor is first
@@ -215,10 +217,13 @@ export async function saveProfile(input: {
 // step and whatever happened on the payout step (connected or skipped).
 export async function completeOnboarding(): Promise<ActionResult> {
   const userId = await requireUserId();
-  await prisma.instructor.update({
+  const instructor = await prisma.instructor.update({
     where: { userId },
     data: { onboardingCompletedAt: new Date() },
+    select: { slug: true },
   });
+  // Their public page just went live.
+  after(() => pingIndexNow([`/${instructor.slug}`]));
   return { ok: true };
 }
 

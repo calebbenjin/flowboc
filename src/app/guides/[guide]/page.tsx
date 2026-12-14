@@ -54,7 +54,13 @@ export default async function GuidePage({ params }: { params: Promise<{ guide: s
         url,
         datePublished: guide.published,
         dateModified: guide.updated,
-        author: { "@type": "Organization", name: siteName, url: siteUrl },
+        abstract: guide.answer,
+        author: {
+          "@id": `${siteUrl}/#organization`,
+          "@type": "Organization",
+          name: siteName,
+          url: siteUrl,
+        },
         publisher: { "@id": `${siteUrl}/#organization` },
         mainEntityOfPage: url,
       },
@@ -89,6 +95,15 @@ export default async function GuidePage({ params }: { params: Promise<{ guide: s
             <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
               {guide.description}
             </p>
+            <section
+              aria-label="Short answer"
+              className="mt-8 rounded-2xl border border-border bg-secondary/40 p-6"
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                Short answer
+              </p>
+              <p className="mt-2 text-base leading-relaxed">{guide.answer}</p>
+            </section>
 
             {guide.sections.map((s) => (
               <section key={s.heading} className="mt-10">

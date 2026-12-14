@@ -7,6 +7,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { prisma } from "@/lib/db";
 import { getPublicInstructor, getUpcomingPublicClasses } from "@/lib/public-instructor";
 import { siteUrl } from "@/lib/site";
+import { socialHref } from "@/lib/public-page-layout";
 import { PublicPageClient } from "./public-page-client";
 
 export async function generateMetadata({
@@ -52,6 +53,9 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
 
   const content = await getPublicPageContent(instructor, classes);
 
+  const sameAs = instructor.socials
+    .filter((s) => s.platform !== "WHATSAPP")
+    .map((s) => socialHref(s.platform.toLowerCase(), s.handle));
   const personJsonLd = {
     "@context": "https://schema.org",
     "@type": "Person",
@@ -60,6 +64,10 @@ export default async function PublicPage({ params }: { params: Promise<{ slug: s
     ...(instructor.photoUrl ? { image: instructor.photoUrl } : {}),
     ...(instructor.bio ? { description: instructor.bio } : {}),
     jobTitle: jobTitleFor(instructor.disciplines),
+    ...(instructor.specialties.length > 0 ? { knowsAbout: instructor.specialties } : {}),
+    // Profiles that identify the same person; WhatsApp is a chat link, not
+    // a profile, so it's left out.
+    ...(sameAs.length > 0 ? { sameAs } : {}),
     ...(instructor.location
       ? { address: { "@type": "PostalAddress", addressLocality: instructor.location } }
       : {}),

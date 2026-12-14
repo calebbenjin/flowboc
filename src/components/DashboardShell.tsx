@@ -145,7 +145,7 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
 export function DashboardShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   return (
-    <div className="min-h-screen lg:flex">
+    <div className="dashboard-shell min-h-screen lg:flex">
       <aside className="hidden bg-sidebar text-sidebar-foreground lg:fixed lg:inset-y-0 lg:left-0 lg:flex lg:w-64 lg:flex-col lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-sidebar-border lg:p-6">
         <Link
           href="/dashboard"
@@ -183,7 +183,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                           : "text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-foreground",
                       )}
                     >
-                      <item.icon className="size-4" />
+                      <item.icon className="size-[1.1rem]" />
                       {item.label}
                     </Link>
                   );
@@ -238,7 +238,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                 key={item.to}
                 href={item.to}
                 aria-current={active ? "page" : undefined}
-                className="flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.68rem]"
+                className="flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.75rem]"
               >
                 <span
                   className={cn(
@@ -263,7 +263,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
               <button
                 type="button"
                 className={cn(
-                  "flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.68rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay",
+                  "flex flex-1 flex-col items-center gap-1 py-2.5 text-[0.75rem] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-clay",
                   !mobileNav.some((item) =>
                     item.to === "/dashboard" ? path === item.to : path.startsWith(item.to),
                   )
@@ -290,7 +290,7 @@ export function DashboardShell({ children }: { children: ReactNode }) {
                       href={item.to}
                       aria-current={path.startsWith(item.to) ? "page" : undefined}
                     >
-                      <item.icon className="size-4" />
+                      <item.icon className="size-[1.1rem]" />
                       {item.label}
                     </Link>
                   </DropdownMenuItem>

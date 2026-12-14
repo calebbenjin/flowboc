@@ -213,6 +213,19 @@
   --card-foreground: oklch(0.95 0.012 88);
 }
 
+/* Dashboard type scale: text-xs/text-sm read too small for the dashboard's
+   forms and lists, so the shell bumps them to 13px/15px and darkens muted
+   text a notch. Set on body via :has() so portaled dialogs, sheets and menus
+   pick it up too. */
+.dashboard-shell,
+body:has(.dashboard-shell) {
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.55;
+  --muted-foreground: oklch(0.46 0.014 78);
+}
+
 /* Sage: a single-column Pro theme, scoped away from dashboard and checkout UI. */
 .sage-page {
   --sage-ink: #303b2d;

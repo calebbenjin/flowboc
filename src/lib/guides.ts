@@ -19,6 +19,9 @@ export type Guide = {
   published: string; // ISO date
   updated: string; // ISO date
   readMinutes: number;
+  // A 40–60 word direct answer to the guide's question, shown first on the
+  // page — the passage answer engines are most likely to quote.
+  answer: string;
   sections: GuideSection[];
 };
 
@@ -31,6 +34,8 @@ export const guides: Guide[] = [
     published: "2026-11-26",
     updated: "2026-11-26",
     readMinutes: 6,
+    answer:
+      "Price from your costs, not your competitors. Add up what one class costs to run (venue, transport, props, software and payment fees), divide by your price per student to find your break-even class size, then offer three price points: a drop-in rate, a cheaper per-class rate for packs, and private sessions priced well above group rates.",
     sections: [
       {
         heading: "Start from what a class costs you, not what others charge",
@@ -93,6 +98,8 @@ export const guides: Guide[] = [
     published: "2026-11-26",
     updated: "2026-11-26",
     readMinutes: 5,
+    answer:
+      "Take payment when students book, through a payment provider such as Paystack. Students pay by card, bank or mobile money (like M-Pesa) in naira, cedi, shilling, rand or CFA, without creating an account, and the money settles into your own bank account or mobile money wallet. Expect a fee of roughly 1.5–3.2% per payment, depending on the country.",
     sections: [
       {
         heading: "Why stop collecting payment by transfer",
@@ -149,6 +156,8 @@ export const guides: Guide[] = [
     published: "2026-11-26",
     updated: "2026-11-26",
     readMinutes: 6,
+    answer:
+      "Pick a clear focus (who you teach and what), choose a format (in-person, online, private or corporate), find a space with a regular slot, and set up one link where people can book and pay. Then find your first ten students through people who already know you, and keep them with a consistent weekly schedule and reminders.",
     sections: [
       {
         heading: "Decide what you'll teach, and to whom",
