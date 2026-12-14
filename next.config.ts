@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   async redirects() {
     return [{ source: "/home", destination: "/", permanent: true }];
   },
+  // OG images read their font from disk (src/lib/og-font.ts); make sure the
+  // files ship with the functions that render them on demand.
+  outputFileTracingIncludes: {
+    "/**/opengraph-image*": ["./src/assets/og-fonts/*.ttf"],
+  },
   images: {
     // Instructor uploads live in Vercel Blob; routing them through the image
     // optimizer serves AVIF/WebP at the rendered size instead of the raw

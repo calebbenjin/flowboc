@@ -48,13 +48,9 @@ export default async function OpengraphImage({ params }: { params: Promise<{ slu
     [instructor?.location, instructor?.specialties?.[0]].filter(Boolean).join(" · ") ||
     "Book a class";
 
-  const FONT_TEXT = Array.from(
-    new Set(`${name}${subhead}${siteHost}/${slug}BOOK A CLASS WITH`),
-  ).join("");
-
   const [photoSrc, fonts] = await Promise.all([
     loadPhoto(instructor?.photoUrl ?? null),
-    loadOgFonts(FONT_TEXT),
+    loadOgFonts(),
   ]);
 
   return new ImageResponse(
