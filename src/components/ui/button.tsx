@@ -21,11 +21,11 @@ const buttonVariants = cva(
         quiet: "bg-card text-foreground border border-border hover:bg-accent",
       },
       size: {
-        default: "h-9 px-4 py-2",
-        sm: "h-8 rounded-md px-3 text-xs",
+        default: "h-10 px-4 py-2",
+        sm: "h-9 rounded-md px-3 text-xs",
         lg: "h-11 rounded-lg px-7 text-[0.95rem]",
         xl: "h-12 rounded-lg px-8 text-base",
-        icon: "h-9 w-9",
+        icon: "h-10 w-10",
       },
     },
     defaultVariants: {

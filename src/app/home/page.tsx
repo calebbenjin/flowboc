@@ -22,7 +22,7 @@ import { WhoItsFor } from "@/components/landing/launch/WhoItsFor";
 import { testimonials } from "@/components/landing/launch/testimonial-data";
 import { prisma } from "@/lib/db";
 import { JsonLd } from "@/components/JsonLd";
-import { siteMarkets, siteName, siteUrl } from "@/lib/site";
+import { siteMarkets, siteName, siteSocials, siteUrl, supportEmail } from "@/lib/site";
 // The landing page lives at /home and is served at "/" via a rewrite in
 // next.config.ts. As a bare app/page.tsx (or inside a route group, which
 // Next strips), its client-chunk manifest is merged into every sibling
@@ -32,7 +32,7 @@ import { siteMarkets, siteName, siteUrl } from "@/lib/site";
 
 const title = "Flowboc — Booking software for yoga instructors in Africa";
 const description =
-  "Create your class, share your link, get booked and paid in your local currency. Flowboc handles classes, payments, students and reminders for independent yoga, pilates, barre, fitness and dance instructors in Nigeria, Ghana, Kenya, South Africa and West Africa.";
+  "Create your class, share your link, get booked and paid in your local currency. Flowboc handles classes, payments, students and reminders for independent yoga, pilates, barre and fitness instructors across Africa: Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire.";
 
 export const metadata: Metadata = {
   title,
@@ -45,7 +45,7 @@ export const metadata: Metadata = {
     url: "/",
     siteName: "Flowboc",
     locale: "en_NG",
-    alternateLocale: ["en_GH", "en_KE", "en_ZA"],
+    alternateLocale: ["en_GH", "en_KE", "en_ZA", "fr_CI"],
   },
   twitter: {
     card: "summary_large_image",
@@ -77,10 +77,20 @@ export default async function Landing() {
         name: siteName,
         url: siteUrl,
         logo: `${siteUrl}/flowboc-logo.png`,
+        description,
+        email: supportEmail,
+        contactPoint: {
+          "@type": "ContactPoint",
+          contactType: "customer support",
+          email: supportEmail,
+          availableLanguage: ["English", "French"],
+        },
+        ...(siteSocials.length > 0 ? { sameAs: siteSocials } : {}),
         areaServed,
       },
       {
         "@type": "SoftwareApplication",
+        "@id": `${siteUrl}/#software`,
         name: siteName,
         url: siteUrl,
         applicationCategory: "BusinessApplication",

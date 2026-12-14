@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JsonLd } from "@/components/JsonLd";
@@ -37,13 +38,40 @@ export async function generateMetadata({
   };
 }
 
-const dateFormat = new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" });
+// Interface text for the guide's language; most guides are English, the
+// French ones serve the CFA markets.
+const ui = {
+  en: {
+    date: new Intl.DateTimeFormat("en-GB", { dateStyle: "long", timeZone: "UTC" }),
+    allGuides: "← All guides",
+    updated: "Updated",
+    minRead: "min read",
+    shortAnswer: "Short answer",
+    ctaTitle: "Take bookings and payments in one link",
+    ctaBody:
+      "Flowboc gives you a booking page for your classes, with online payment in your local currency. Try it free for 14 days — no card required.",
+    ctaButton: "Start your free trial",
+  },
+  fr: {
+    date: new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeZone: "UTC" }),
+    allGuides: "← Tous les guides",
+    updated: "Mis à jour le",
+    minRead: "min de lecture",
+    shortAnswer: "En bref",
+    ctaTitle: "Réservations et paiements en un seul lien",
+    ctaBody:
+      "Flowboc vous donne une page de réservation pour vos cours, avec paiement en ligne en franc CFA. Essai gratuit de 14 jours, sans carte bancaire.",
+    ctaButton: "Commencer l'essai gratuit",
+  },
+};
 
 export default async function GuidePage({ params }: { params: Promise<{ guide: string }> }) {
   const guide = getGuide((await params).guide);
   if (!guide) notFound();
 
   const url = `${siteUrl}/guides/${guide.slug}`;
+  const lang = guide.lang ?? "en";
+  const t = ui[lang];
   const jsonLd = {
     "@context": "https://schema.org",
     "@graph": [
@@ -54,7 +82,15 @@ export default async function GuidePage({ params }: { params: Promise<{ guide: s
         url,
         datePublished: guide.published,
         dateModified: guide.updated,
-        author: { "@type": "Organization", name: siteName, url: siteUrl },
+        abstract: guide.answer,
+        image: `${siteUrl}${guide.image.src}`,
+        inLanguage: lang,
+        author: {
+          "@id": `${siteUrl}/#organization`,
+          "@type": "Organization",
+          name: siteName,
+          url: siteUrl,
+        },
         publisher: { "@id": `${siteUrl}/#organization` },
         mainEntityOfPage: url,
       },
@@ -76,19 +112,37 @@ export default async function GuidePage({ params }: { params: Promise<{ guide: s
       <Navbar />
       <main>
         <Section className="pb-0 pt-16 lg:pt-24">
-          <article className="mx-auto max-w-2xl">
+          <article lang={guide.lang} className="mx-auto max-w-2xl">
             <Link href="/guides" className="text-sm text-muted-foreground hover:text-primary">
-              ← All guides
+              {t.allGuides}
             </Link>
             <h1 className="mt-6 text-4xl leading-[1.05] tracking-tight sm:text-5xl">
               {guide.title}
             </h1>
             <p className="mt-3 text-sm text-muted-foreground">
-              Updated {dateFormat.format(new Date(guide.updated))} · {guide.readMinutes} min read
+              {t.updated} {t.date.format(new Date(guide.updated))} · {guide.readMinutes} {t.minRead}
             </p>
-            <p className="mt-6 text-lg leading-relaxed text-muted-foreground">
+            <Image
+              src={guide.image.src}
+              alt={guide.image.alt}
+              width={1200}
+              height={800}
+              priority
+              sizes="(min-width: 672px) 672px, 100vw"
+              className="mt-8 aspect-[3/2] w-full rounded-2xl object-cover"
+            />
+            <p className="mt-8 text-lg leading-relaxed text-muted-foreground">
               {guide.description}
             </p>
+            <section
+              aria-label={t.shortAnswer}
+              className="mt-8 rounded-2xl border border-border bg-secondary/40 p-6"
+            >
+              <p className="text-xs font-semibold uppercase tracking-[0.14em] text-primary">
+                {t.shortAnswer}
+              </p>
+              <p className="mt-2 text-base leading-relaxed">{guide.answer}</p>
+            </section>
 
             {guide.sections.map((s) => (
               <section key={s.heading} className="mt-10">
@@ -109,13 +163,10 @@ export default async function GuidePage({ params }: { params: Promise<{ guide: s
             ))}
 
             <div className="mt-14 rounded-2xl border border-border bg-secondary/40 p-6 sm:p-8">
-              <h2 className="text-xl font-medium">Take bookings and payments in one link</h2>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                Flowboc gives you a booking page for your classes, with online payment in your local
-                currency. Try it free for 14 days — no card required.
-              </p>
+              <h2 className="text-xl font-medium">{t.ctaTitle}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{t.ctaBody}</p>
               <Button asChild className="mt-5">
-                <Link href="/auth">Start your free trial</Link>
+                <Link href="/auth">{t.ctaButton}</Link>
               </Button>
             </div>
           </article>

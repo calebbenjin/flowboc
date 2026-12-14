@@ -2,6 +2,8 @@
 
 import { needsPayoutSetup } from "@/lib/payout-setup";
 import { randomUUID } from "node:crypto";
+import { after } from "next/server";
+import { pingIndexNow } from "@/lib/indexnow";
 import { prisma } from "@/lib/db";
 import { requireInstructor } from "@/lib/require-instructor";
 import { deadlineLabelToMinutes } from "@/lib/class-deadline";
@@ -123,6 +125,10 @@ export async function createClass(input: ClassInput): Promise<ActionResult> {
       ? recurringDates(input.date, input.recurringDays, input.horizonDays)
       : [input.date];
   if (!occurrenceDates.length) return { ok: false, error: "No class dates match this schedule." };
+  if (input.status === "PUBLISHED") {
+    // Runs after the response; the instructor page lists the new class.
+    after(() => pingIndexNow([`/${instructor.slug}`, `/${instructor.slug}/classes`]));
+  }
   try {
     return await prisma.$transaction(
       async (tx): Promise<ActionResult> => {

@@ -63,6 +63,8 @@ function actionsWithHistory(
   };
   const modules = {
     "node:crypto": { randomUUID },
+    "next/server": { after: () => {} },
+    "@/lib/indexnow": { pingIndexNow: async () => {} },
     "@/lib/payout-setup": { needsPayoutSetup },
     "@/lib/db": { prisma },
     "@/lib/require-instructor": {

@@ -17,6 +17,8 @@ import { LaunchFinalCTA } from "@/components/landing/launch/LaunchFinalCTA";
 import { LaunchFooter } from "@/components/landing/launch/LaunchFooter";
 import { TawkToWidget } from "@/components/landing/TawkToWidget";
 import { Providers } from "@/app/providers";
+import { JsonLd } from "@/components/JsonLd";
+import { siteName, siteUrl } from "@/lib/site";
 
 // One landing page per discipline beyond yoga (yoga is the homepage), for
 // search ("pilates booking app Lagos") and for outreach links. Copy only
@@ -29,6 +31,12 @@ type Page = {
   accent: string;
   intro: string;
   points: { icon: LucideIcon; name: string; body: string }[];
+  // Shown on the page and published as FAQPage data, so answer engines
+  // can quote a direct answer.
+  faqs: [string, string][];
+  // Pages for disciplines outside the launch set stay reachable but out of
+  // search results until they're back.
+  noindex?: boolean;
 };
 
 const shared = {
@@ -43,6 +51,17 @@ const shared = {
     body: "Every booking gets a confirmation and a reminder before class, so fewer people forget to turn up.",
   },
 };
+
+const sharedFaqs: [string, string][] = [
+  [
+    "Which countries does Flowboc work in?",
+    "Flowboc works across Africa. Online payments are live in Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire, in naira, cedi, shilling, rand and CFA, by card, bank or mobile money where available.",
+  ],
+  [
+    "Do my students need an account?",
+    "No. Students pick a class, enter their name and email, and pay. There is nothing to download.",
+  ],
+];
 
 const pages: Record<string, Page> = {
   pilates: {
@@ -68,6 +87,17 @@ const pages: Record<string, Page> = {
       shared.payments,
       shared.reminders,
     ],
+    faqs: [
+      [
+        "Can I cap a pilates class at the number of reformers I have?",
+        "Yes. Set each class's capacity to your number of machines. When it's full, new students join the waitlist instead of overbooking.",
+      ],
+      [
+        "Can pilates students pay with a class pack?",
+        "Yes. Sell packs of 5 or 10 classes; students book with their pack and Flowboc tracks how many classes they have left.",
+      ],
+      ...sharedFaqs,
+    ],
   },
   barre: {
     label: "Barre",
@@ -91,6 +121,17 @@ const pages: Record<string, Page> = {
       },
       shared.payments,
       shared.reminders,
+    ],
+    faqs: [
+      [
+        "Can I set up a weekly barre schedule?",
+        "Yes. Create a recurring class once and every date is published and bookable.",
+      ],
+      [
+        "Can I sell barre class packs?",
+        "Yes. Class packs are included on every plan, and Flowboc counts what each student has left.",
+      ],
+      ...sharedFaqs,
     ],
   },
   fitness: {
@@ -116,6 +157,17 @@ const pages: Record<string, Page> = {
       shared.payments,
       shared.reminders,
     ],
+    faqs: [
+      [
+        "Can personal trainers use Flowboc for 1:1 sessions?",
+        "Yes. Set a session's capacity to one for personal training, or run group classes and bootcamps alongside.",
+      ],
+      [
+        "Can I sell monthly memberships to fitness clients?",
+        "Yes. Monthly memberships are on the Pro plan; session packs are on every plan.",
+      ],
+      ...sharedFaqs,
+    ],
   },
   dance: {
     label: "Dance",
@@ -140,6 +192,14 @@ const pages: Record<string, Page> = {
       shared.payments,
       shared.reminders,
     ],
+    faqs: [
+      [
+        "Can I take bookings for one-off dance workshops?",
+        "Yes. Create a single class for a workshop, or a recurring class for your weekly slot.",
+      ],
+      ...sharedFaqs,
+    ],
+    noindex: true,
   },
 };
 
@@ -162,6 +222,7 @@ export async function generateMetadata({
     title: page.title,
     description: page.description,
     alternates: { canonical: path },
+    ...(page.noindex ? { robots: { index: false, follow: true } } : {}),
     openGraph: {
       title: `Flowboc — ${page.title}`,
       description: page.description,
@@ -182,8 +243,31 @@ export default async function DisciplinePage({
   const page = pages[discipline];
   if (!page) notFound();
 
+  const url = `${siteUrl}/for/${discipline}`;
+  const jsonLd = {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "FAQPage",
+        mainEntity: page.faqs.map(([question, answer]) => ({
+          "@type": "Question",
+          name: question,
+          acceptedAnswer: { "@type": "Answer", text: answer },
+        })),
+      },
+      {
+        "@type": "BreadcrumbList",
+        itemListElement: [
+          { "@type": "ListItem", position: 1, name: siteName, item: siteUrl },
+          { "@type": "ListItem", position: 2, name: page.title, item: url },
+        ],
+      },
+    ],
+  };
+
   return (
     <Providers>
+      <JsonLd data={jsonLd} />
       <LaunchDialogProvider>
         <div className="min-h-screen overflow-x-clip bg-[#fcfbf7]">
           <LaunchNavbar />
@@ -237,6 +321,17 @@ export default async function DisciplinePage({
                 </Link>
                 .
               </p>
+              <div className="mx-auto mt-14 max-w-[760px]">
+                <h2 className="display text-3xl text-[#272334]">Questions</h2>
+                <dl className="mt-6 space-y-4">
+                  {page.faqs.map(([q, a]) => (
+                    <div key={q} className="rounded-2xl border border-[#e9e2dc] bg-white p-6">
+                      <dt className="font-medium text-[#272334]">{q}</dt>
+                      <dd className="mt-2 leading-[1.75] text-[#716277]">{a}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </section>
 
             <LaunchFinalCTA />

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Image from "next/image";
 import Link from "next/link";
 import { Navbar } from "@/components/landing/Navbar";
 import { LaunchFooter } from "@/components/landing/launch/LaunchFooter";
@@ -7,7 +8,7 @@ import { guides } from "@/lib/guides";
 
 const title = "Guides for independent yoga instructors";
 const description =
-  "Practical guides on pricing, payments and growing an independent yoga teaching business in Nigeria, Ghana, Kenya, South Africa and across Africa.";
+  "Practical guides on pricing, payments and growing an independent yoga, pilates or fitness teaching business across Africa: Nigeria, Ghana, Kenya, South Africa and Côte d'Ivoire.";
 
 export const metadata: Metadata = {
   title,
@@ -33,13 +34,26 @@ export default function GuidesPage() {
         <Section>
           <ul className="mx-auto max-w-2xl divide-y divide-border">
             {guides.map((g) => (
-              <li key={g.slug} className="py-6 first:pt-0">
-                <Link href={`/guides/${g.slug}`} className="group block">
-                  <h2 className="text-xl font-medium group-hover:text-primary">{g.title}</h2>
-                  <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {g.description}
-                  </p>
-                  <p className="mt-2 text-xs text-muted-foreground">{g.readMinutes} min read</p>
+              <li key={g.slug} lang={g.lang} className="py-6 first:pt-0">
+                <Link
+                  href={`/guides/${g.slug}`}
+                  className="group grid gap-4 sm:grid-cols-[200px_1fr] sm:gap-6"
+                >
+                  <Image
+                    src={g.image.src}
+                    alt=""
+                    width={400}
+                    height={267}
+                    sizes="(min-width: 640px) 200px, 100vw"
+                    className="aspect-[3/2] w-full rounded-xl object-cover"
+                  />
+                  <div>
+                    <h2 className="text-xl font-medium group-hover:text-primary">{g.title}</h2>
+                    <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {g.description}
+                    </p>
+                    <p className="mt-2 text-xs text-muted-foreground">{g.readMinutes} min read</p>
+                  </div>
                 </Link>
               </li>
             ))}
