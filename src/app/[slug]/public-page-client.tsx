@@ -1020,8 +1020,8 @@ function PassesCard({ instructor, sage }: { instructor: PublicInstructor; sage: 
       href={`/${instructor.slug}/passes`}
       className={cn(revealClass, "sage-link-row flex items-center gap-3 p-3", !sage && "mb-4")}
     >
-      <span className="grid size-12 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
-        <Layers className="size-5" />
+      <span className="sage-link-icon grid size-10 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
+        <Layers className="size-[18px]" />
       </span>
       <span className="min-w-0 flex-1 text-left">
         <span className="block font-medium">{title}</span>
@@ -1194,14 +1194,14 @@ export function PublicPageClient({
           <Image
             src={link.imageUrl}
             alt=""
-            width={48}
-            height={48}
-            sizes="48px"
-            className="size-12 shrink-0 rounded-lg object-cover"
+            width={40}
+            height={40}
+            sizes="40px"
+            className="sage-link-icon size-10 shrink-0 rounded-lg object-cover"
           />
         ) : (
-          <span className="grid size-12 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
-            <LinkIcon className="size-5" aria-hidden="true" />
+          <span className="sage-link-icon grid size-10 shrink-0 place-items-center rounded-md bg-(--theme)/12 text-(--theme)">
+            <LinkIcon className="size-[18px]" aria-hidden="true" />
           </span>
         )}
         <span className="min-w-0 flex-1 truncate text-left">{link.label}</span>
@@ -1323,7 +1323,7 @@ export function PublicPageClient({
                 {blockOrder.map(renderBlock)}
                 {groups.length > SAGE_MAX_CLASSES && (
                   <Link href={`/${instructor.slug}/classes`} className="sage-link-row">
-                    <Leaf className="size-5 shrink-0" aria-hidden="true" />
+                    <Leaf className="size-[18px] shrink-0" aria-hidden="true" />
                     <span className="flex-1">Upcoming classes</span>
                     <ArrowRight className="size-4 shrink-0" />
                   </Link>
